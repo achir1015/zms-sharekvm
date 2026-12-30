@@ -12,7 +12,7 @@
       this.jobs = h('div', { id: 'fileJobs' });
       this.clip = h('div', { class: 'card', id: 'fileClip' });
       this.hist = h('div', { class: 'card' });
-      main.append(h('div', { class: 'card' }, h('h2', {}, '📁 傳檔'), h('p', { class: 'hint' }, WEB ? (P.touch ? '按「選檔案」挑照片或檔案，直接傳到電腦。電腦傳來的檔案會出現在下面，按「儲存」就能留下來。' : '把檔案或資料夾拖到裝置上，或按「選檔案」。對方傳來的檔案會自動下載。') : '把檔案或資料夾拖到裝置上。平常不必開這一頁：在檔案總管拖著檔案靠到螢幕邊緣，會出現放置區，放開就傳過去。'), this.zones, this.jobs), this.inbox = h('div'), this.clip, this.hist);
+      main.append(h('div', { class: 'card' }, h('h2', {}, '📁 傳檔'), h('p', { class: 'hint' }, WEB ? (P.touch ? '按「選檔案」挑照片或檔案，直接傳到電腦。' + (P.mobileApp ? '在其他 App 按分享，選「共用鍵鼠螢幕」也可以傳。電腦傳來的檔案會直接存在這台裝置。' : '電腦傳來的檔案會出現在下面，按「儲存」就能留下來。') : '把檔案或資料夾拖到裝置上，或按「選檔案」。對方傳來的檔案會自動下載。') : '把檔案或資料夾拖到裝置上。平常不必開這一頁：在檔案總管拖著檔案靠到螢幕邊緣，會出現放置區，放開就傳過去。'), this.zones, this.jobs), this.inbox = h('div'), this.clip, this.hist);
       if (WEB) global.Web.inboxView(this.inbox);
       this.off = N.on((t, d) => { if (t === 'peers') { this.drawZones(); this.drawClip(); } if (t === 'xfer' || t === 'xferEnd') this.drawJobs(); if (t === 'xferEnd') setTimeout(() => this.drawHist(), 400); if (t === 'clip' || t === 'config') this.drawClip(); if (t === 'clip_in' || t === 'files_in') global.Web.inboxView(this.inbox); });
       this.drawZones(); this.drawJobs(); this.drawClip(); this.drawHist();

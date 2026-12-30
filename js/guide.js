@@ -68,7 +68,7 @@
     let res = 'done';
     while (me.idx < L.steps.length && !me.stop) {
       const st = L.steps[me.idx];
-      const say = (global.Platform.isMac() && st.mac) || st.say;
+      const say = (global.Platform.isMac() && st.mac) || (global.Platform.mobileApp && st.app) || st.say;
       try { await doAction(st.do); } catch (e) { /* 示範動作失敗不影響教學 */ }
       const el = st.sel ? document.querySelector(st.sel) : null;
       if (el && !el.closest('.topbar')) el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.6 ? 'start' : 'center' });      // 視窗小或文字放大時，先捲到看得見的地方
@@ -82,7 +82,7 @@
           h('button', { class: 'primary', onclick: () => { nav.next = true; wake(); } }, '下一句 ▶')));
       place(hole, bubble, el);
       const keep = setInterval(() => place(hole, bubble, el), 400);      // 畫面變動（舞台縮放、清單滑出）時跟著移動
-      await speak(me, L.id + '-' + (me.idx + 1) + (say === st.say ? '' : '-mac'), say);
+      await speak(me, L.id + '-' + (me.idx + 1) + (say === st.say ? '' : say === st.mac ? '-mac' : '-app'), say);
       if (!me.stop && !nav.prev && !nav.next) await new Promise((r) => { me.wake = r; setTimeout(r, 900); });
       clearInterval(keep);
       if (me.stop) break;

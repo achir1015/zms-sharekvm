@@ -43,7 +43,7 @@
       ]);
     } else {
       u.title = '這台裝置的設定';
-      u.innerHTML = P.mobileApp || P.touch ? '📱<span class="lbl"> 手機版</span>' : '🌐<span class="lbl"> 線上版</span>';
+      u.innerHTML = P.touch ? '📱<span class="lbl"> ' + (P.platformName() === 'iPad' ? 'iPad' : '手機版') + '</span>' : '🌐<span class="lbl"> 線上版</span>';
       u.onclick = () => App.go('admin');
     }
     $('#syncBadge').onclick = () => App.go('home');
@@ -105,6 +105,7 @@
 
   App.start = async function () {
     document.title = '資料助秘共用鍵盤滑鼠螢幕工具';
+    document.body.classList.toggle('app', P.mobileApp);
     if (!P.desktop) { await startWeb(); return; }
     const st = await waitReady();
     if (!st) return;
@@ -148,6 +149,7 @@
     if ('serviceWorker' in navigator && !P.mobileApp) navigator.serviceWorker.register('sw.js').catch(() => 0);
     addEventListener('focus', () => { const c = global.Web.clipIn; if (c && !c.done) setTimeout(() => global.Web.takeClip().catch(() => 0), 200); });      // 切回網頁時，把剛才收到的內容放進剪貼簿
     await open();
+    if (P.mobileApp) global.__zmsActive();
   }
   /** 同一個瀏覽器只能有一個分頁連線（共用同一個裝置代號，兩個分頁會互相把對方踢下線） */
   function oneTab() {
@@ -219,7 +221,8 @@
       let info = null;
       const r = await P.get('update_check');
       if (!P.desktop) {
-        if (!r.latest) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '重新載入就會換成新版，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '重新載入', cls: 'primary', onclick: () => location.reload() }] });
+        if (!r.latest && P.mobileApp) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '到安裝頁按「安裝」就會更新，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '前往安裝頁', cls: 'primary', onclick: () => P.openUrl(r.info.page) }] });
+        else if (!r.latest) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '重新載入就會換成新版，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '重新載入', cls: 'primary', onclick: () => location.reload() }] });
         else if (manual) global.UI.toast('已經是最新版（' + r.current + '）', 'ok');
         return;
       }

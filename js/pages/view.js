@@ -22,7 +22,7 @@
       this.sim = null;
       if (WEB) {
         this.bar = global.Touch.bar(this); this.tch = global.Touch.attach(this);
-        this.box.append(this.bar.el, h('button', { class: 'view-exit', title: '離開全螢幕', onclick: () => this.full(false) }, '✕'));
+        this.box.append(this.bar.el, h('button', { class: 'view-exit', title: '離開全螢幕', onclick: () => this.full(false) }, '✕'), h('button', { class: 'view-exit kbd-btn', title: '顯示或隱藏打字格與特殊按鍵', onclick: () => this.box.classList.toggle('nokb') }, '⌨'));
         this.kb = h('button', { id: 'viewKb', title: '顯示或隱藏打字格與特殊按鍵', onclick: () => { this.box.classList.toggle('nokb'); } }, '⌨ 按鍵');
         if (!P.touch) this.box.classList.add('nokb');
         this.bar.draw();
@@ -31,12 +31,23 @@
         h('button', { onclick: () => this.full() }, '⛶ 全螢幕'), WEB ? null : h('button', { title: '把這台剛複製的內容送過去', onclick: () => { const id = this.sel.value; UI.toast(N.pushClip(id) ? '已送出剪貼簿' : '沒有新的剪貼簿內容可以送', 'ok'); } }, '📋 送剪貼簿'), this.info), this.box);
       this.devs(arg);
       this.bind();
-      this.off = N.on((t, d) => { if (t === 'peers') this.devs(this.sel.value); if (t === 'watchEnd') { this.reset(); UI.toast(d || '畫面已結束', 'err'); } if (WEB && (t === 'clip_in' || t === 'config')) this.bar.draw(); });
+      this.off = N.on((t, d) => { if (t === 'peers') { this.devs(this.sel.value); this.again(); } if (t === 'watchEnd') this.lost(d); if (WEB && (t === 'clip_in' || t === 'config')) this.bar.draw(); });
       this.tm = setInterval(() => this.stat(), 1000);
       if (arg && this.sel.value === arg) this.go();
       if (WEB) this.webBind();
     },
     leave() { if (this.off) this.off(); clearInterval(this.tm); this.end(); if (document.fullscreenElement) document.exitFullscreen(); if (this.unbind) this.unbind(); },
+    /** 斷線不是使用者按的：對方一回來就自動接上（一分鐘內） */
+    lost(why) {
+      const id = this.want, auto = WEB && id && /連線中斷/.test(why || '');
+      this.reset(); this.want = auto ? id : ''; this.until = Date.now() + 60000;
+      if (auto) this.empty.lastChild.textContent = '連線中斷，正在重新連線…'; else UI.toast(why || '畫面已結束', 'err');
+    },
+    again() {
+      if (!this.want || this.live() || this.btn.disabled || Date.now() > this.until) return;
+      const d = N.list().find((x) => x.id === this.want);
+      if (d && d.online && d.can.view) { this.sel.value = d.id; this.go(); }
+    },
     live() { return !!(this.sim || (V.watching && V.watching.stream)); },
     plat() { const w = V.watching; return this.sim ? this.sim.platform : (w && w.L.platform) || 'Windows'; },
     devs(want) {
@@ -56,12 +67,13 @@
     async go() {
       const id = this.sel.value;
       if (!id) return;
+      this.want = '';
       if (WEB && N.sims.has(id)) { this.openSim(N.sims.get(id)); return; }
       this.empty.lastChild.textContent = '連線中…'; this.btn.disabled = true;
       try {
         const w = await V.watch(id, Number(this.mon.value) || 0, this.q.value);
         this.video.srcObject = w.stream; await this.video.play().catch(() => 0);
-        this.began(); this.stage.focus();
+        this.began(); this.stage.focus(); this.want = id;
       } catch (e) { this.reset(); UI.toast(e.message, 'err'); }
       this.btn.disabled = false;
     },
@@ -75,11 +87,13 @@
     fitSim() { const s = this.sim; if (!s) return; const w = Math.max(120, Math.min(this.stage.clientWidth, this.stage.clientHeight * 1.6) - 12); s.el.style.width = Math.floor(w) + 'px'; s.fit(); if (this.tch) this.tch.draw(); },
     reset() { if (WEB) { if (this.sim) { this.sim.input([['leave']]); this.sim.el.style.width = ''; this.sim.el.remove(); this.sim = null; this.stage.classList.remove('simon'); } document.body.classList.remove('viewing'); this.tch.reset(); this.awake(false); this.full(false); }
       this.keys(false); this.releaseAll(); this.video.srcObject = null; this.stage.classList.remove('live'); this.btn.textContent = '▶ 開始看'; this.empty.lastChild.textContent = '選一台裝置，按「開始看」'; this.info.textContent = ''; },
-    end() { this.releaseAll(); V.stop(); this.reset(); },
+    end() { this.want = ''; this.releaseAll(); V.stop(); this.reset(); },
     async full(on) {
       const el = this.box, is = !!document.fullscreenElement || el.classList.contains('full');
       if (on === undefined) on = !is;
       if (on === is) return;
+      if (P.touch && innerHeight < 500) el.classList.toggle('nokb', on);                             // 手機橫放全螢幕：畫面優先，要打字再按 ⌨
+      if (P.fullscreen) { el.classList.toggle('full', on); P.fullscreen(on); this.stage.focus(); return; }
       if (!on) { el.classList.remove('full'); if (document.fullscreenElement) await document.exitFullscreen(); return; }
       try { await el.requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => 0); } catch (e) { el.classList.add('full'); }      // iPhone 不支援全螢幕 → 用版面放滿
       this.stage.focus();
@@ -123,13 +137,13 @@
       // 鍵盤：電腦版由輸入小程序直接送（連 Windows 鍵、Alt＋Tab 都能送過去）；其他版本用網頁事件
       s.addEventListener('focus', () => this.keys(true));
       s.addEventListener('blur', () => { this.keys(false); this.releaseAll(); });
-      const key = (down) => (e) => { if (!this.live() || !this.ctrl) return; if (WEB && e.code === 'KeyV' && (e.ctrlKey || e.metaKey || this.vWait) && !e.altKey) { if (down && !e.repeat) this.pasteKey(); return; } e.preventDefault(); if (this.native) return; if (down) this.held.add(e.code); else this.held.delete(e.code); this.out([['k', e.code, down ? 1 : 0]]); };
+      const key = (down) => (e) => { if (!this.live() || !this.ctrl) return; if (WEB && e.code === 'KeyV' && (e.ctrlKey || e.metaKey || this.vWait) && !e.altKey) { if (down && !e.repeat) this.pasteKey(); return; } e.preventDefault(); if (this.native) return; if (P.macKb() && e.metaKey && !/^(Meta|Control|Alt|Shift)/.test(e.code)) { if (down) this.out([['k', e.code, 1], ['k', e.code, 0]]); return; } if (down) this.held.add(e.code); else this.held.delete(e.code); this.out([['k', e.code, down ? 1 : 0]]); };
       s.addEventListener('keydown', key(true)); s.addEventListener('keyup', key(false));
     },
 
     // ---------------------------------------------------------------- 線上版：剪貼簿、螢幕鍵盤、保持亮著
     /** 在畫面上按 Ctrl＋V：先把這台剪貼簿的內容送過去，再幫對方按貼上。瀏覽器會接著送出 paste 事件；沒有就直接按 */
-    pasteKey() { clearTimeout(this.vWait); this.vWait = setTimeout(() => { this.vWait = 0; this.pressV(); }, 180); },
+    pasteKey() { if (P.mobileApp) { this.paste(); return; } clearTimeout(this.vWait); this.vWait = setTimeout(() => { this.vWait = 0; this.pressV(); }, 180); },
     pressV() { if (['ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight'].some((k) => this.held.has(k))) this.out([['k', 'KeyV', 1], ['k', 'KeyV', 0]]); else this.primaryKey('KeyV'); },
     async sendThenPaste(c) {
       const id = this.sim ? this.sim.id : V.watching && V.watching.id, p = N.peer(id);
@@ -144,7 +158,7 @@
       try { c = await global.Web.readClip(); } catch (e) { UI.toast('讀不到這台的剪貼簿，改貼對方電腦上的內容', 'err'); }
       try { await this.sendThenPaste(c); } catch (e) { UI.toast(e.message, 'err'); }
     },
-    async awake(on) { try { if (on) this.lock = await navigator.wakeLock.request('screen'); else if (this.lock) { this.lock.release(); this.lock = null; } } catch (e) { /* 不支援就算了 */ } },
+    async awake(on) { if (P.awake) { P.awake(on); return; } try { if (on) this.lock = await navigator.wakeLock.request('screen'); else if (this.lock) { this.lock.release(); this.lock = null; } } catch (e) { /* 不支援就算了 */ } },
     webBind() {
       const paste = async (e) => {
         if (!this.vWait || !this.live()) return;
@@ -152,12 +166,12 @@
         try { await this.sendThenPaste(await global.Web.fromPaste(e.clipboardData)); } catch (x) { UI.toast(x.message, 'err'); }
       };
       const vv = global.visualViewport;
-      const size = () => { if (P.touch && vv) { document.body.style.height = vv.height + 'px'; scrollTo(0, 0); this.box.style.setProperty('--vh', vv.height + 'px'); } this.fitSim(); this.tch.draw(); };      // 螢幕鍵盤跳出來時，把按鍵列頂上去
+      const size = () => { if (P.touch && vv) { document.body.classList.toggle('kbd', vv.height < innerHeight - 120); document.body.style.height = vv.height + 'px'; scrollTo(0, 0); this.box.style.setProperty('--vh', vv.height + 'px'); } this.fitSim(); this.tch.draw(); };      // 螢幕鍵盤跳出來時，把按鍵列頂上去
       const ro = new ResizeObserver(() => { this.fitSim(); this.tch.draw(); });
       const vis = () => { if (!document.hidden && this.live()) this.awake(true); };
       ro.observe(this.stage); document.addEventListener('paste', paste); document.addEventListener('visibilitychange', vis); if (vv) vv.addEventListener('resize', size);
       size();
-      this.unbind = () => { ro.disconnect(); document.removeEventListener('paste', paste); document.removeEventListener('visibilitychange', vis); if (vv) vv.removeEventListener('resize', size); document.body.style.height = ''; this.unbind = null; };
+      this.unbind = () => { ro.disconnect(); document.removeEventListener('paste', paste); document.removeEventListener('visibilitychange', vis); if (vv) vv.removeEventListener('resize', size); document.body.style.height = ''; document.body.classList.remove('kbd'); this.unbind = null; };
     },
   };
   global.App.register('view', Page);

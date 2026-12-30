@@ -36,7 +36,7 @@
     }
     const at = (e) => { if (!pad()) return page.pos(e); const s = page.screen(); if (!cur && s) cur = [Math.round(s.x + s.w / 2), Math.round(s.y + s.h / 2)]; return cur; };
     const click = (b, p) => { if (p) { page.out([['m', p[0], p[1]]]); page.chord([['b', b, 1], ['b', b, 0]]); } };
-    const long = () => { if (mode) return; mode = 'done'; if (navigator.vibrate) navigator.vibrate(25); click('2', startP); };
+    const long = () => { if (mode) return; mode = 'done'; P.haptic(); click('2', startP); };
     const mid = () => { const a = [...pts.values()]; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
     const scroll = (dx, dy) => { if (Math.abs(dx) + Math.abs(dy) >= 1) page.out([['w', Math.round(-dx * 3), Math.round(dy * 3)]]); };
 

@@ -13,7 +13,7 @@
   const pad = (n) => String(n).padStart(2, '0');
   const now = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
   const UA = navigator.userAgent;
-  const browser = () => (/Edg\//.test(UA) ? 'Edge' : /OPR\//.test(UA) ? 'Opera' : /Firefox|FxiOS/.test(UA) ? 'Firefox' : /Chrome|CriOS/.test(UA) ? 'Chrome' : /Safari/.test(UA) ? 'Safari' : '瀏覽器');
+  const browser = () => (P.mobileApp ? '' : /Edg\//.test(UA) ? 'Edge' : /OPR\//.test(UA) ? 'Opera' : /Firefox|FxiOS/.test(UA) ? 'Firefox' : /Chrome|CriOS/.test(UA) ? 'Chrome' : /Safari/.test(UA) ? 'Safari' : '瀏覽器');
   const os = () => { const p = P.platformName(); return p !== '線上版' ? p : /Windows/.test(UA) ? 'Windows' : /Mac/.test(UA) ? 'Mac' : /CrOS/.test(UA) ? 'Chromebook' : 'Linux'; };
 
   // ---------------------------------------------------------------- 資料
@@ -28,7 +28,7 @@
     return S;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { throw new Error('這個瀏覽器不能儲存資料（可能是無痕模式或空間已滿）'); } }
-  const machine = () => { const m = Object.assign({}, S.machine, { host: browser() + '（' + os() + '）', allow_control: false, allow_view: false, direct: false }); m.name = m.name || m.host; return m; };
+  const machine = () => { const m = Object.assign({}, S.machine, { host: P.mobileApp ? '我的 ' + P.platformName() : browser() + '（' + os() + '）', allow_control: false, allow_view: false, direct: false }); m.name = m.name || m.host; return m; };
   const changed = () => P.fire({ t: 'config' });
   const today = (r) => r.at.slice(0, 10) === now().slice(0, 10);
   function dev(id) { const d = S.devices.find((x) => x.device_id === id); if (!d) throw new Error('找不到這台裝置'); return d; }
@@ -198,8 +198,9 @@
     /** 公用電腦用完：清掉這個瀏覽器裡的群組金鑰與紀錄 */
     wipe: () => { global.Net.stop(); localStorage.removeItem(KEY); Object.keys(localStorage).filter((k) => k.startsWith('km.')).forEach((k) => localStorage.removeItem(k)); W.files = []; return {}; },
   };
-  P.api = async (name, body) => { load(); if (!A[name]) throw new Error('線上版沒有這項功能，請使用電腦版'); return A[name](body || {}); };
-  P.get = async (name) => { load(); if (!A[name]) throw new Error('線上版沒有這項功能，請使用電腦版'); return A[name](null); };
+  W.A = A; P.load = load;                                            // 手機 App（native.js）會換掉其中幾項
+  P.api = async (name, body) => { load(); if (!A[name]) throw new Error('這個版本沒有這項功能，請使用電腦版'); return A[name](body || {}); };
+  P.get = async (name) => { load(); if (!A[name]) throw new Error('這個版本沒有這項功能，請使用電腦版'); return A[name](null); };
 
   // ---------------------------------------------------------------- 使用者按「貼上並送出」
   let cid = 0;

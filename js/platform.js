@@ -84,11 +84,11 @@
   P.web = !P.desktop && !P.mobileApp;
 
   /** 用手指操作的裝置（iPad 會自稱 Mac，用觸控點數分辨） */
-  P.touch = !P.desktop && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
+  P.touch = P.mobileApp || !P.desktop && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   /** 線上版接的是一般（Windows 配置）鍵盤：讓 Mac 知道要套用 Windows 的中英文切換習慣 */
   P.kb = () => (P.desktop ? '' : !P.touch && !P.macKb() ? 'Windows' : '');
-  /** 這台接的是 Mac 鍵盤（線上版在 Mac 瀏覽器裡也算） */
-  P.macKb = () => P.isMac() || (!P.desktop && !P.touch && /Mac/.test(navigator.platform || navigator.userAgent));
+  /** 這台接的是 Apple 鍵盤（線上版在 Mac 瀏覽器、iPad 外接鍵盤也算） */
+  P.macKb = () => P.isMac() || (!P.desktop && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
 
   P.isMac = () => !!(P.desktop && P.state && P.state.mac);
 
@@ -118,6 +118,11 @@
   P.pickFolder = async (start) => (P.desktop ? (await P.api('native', { what: 'pick_folder', start: start || '' })) || '' : '');
   P.reveal = (path) => P.api('native', { what: 'reveal', path }).catch((e) => global.UI.toast(e.message, 'err'));
   P.openPath = (path) => P.api('native', { what: 'open_path', path }).catch((e) => global.UI.toast(e.message, 'err'));
+
+  // 下面三個只有手機 App 做得到（native.js 換成原生的），瀏覽器盡量做
+  P.haptic = () => { if (navigator.vibrate) navigator.vibrate(25); };
+  P.awake = null;
+  P.fullscreen = null;
 
   global.Platform = P;
 })(window);

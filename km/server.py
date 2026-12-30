@@ -355,8 +355,12 @@ def api_m_config(h, q, body):
                 native=SUPPORTED and ib is not None and ib.ax, version=APP_VERSION, perm=mac_perm())
 
 
+SEEN = threading.Lock()
+
+
 def api_m_seen(h, q, body):
-    return _base().device_seen(body.get("device_id"), body.get("name"), body.get("platform"))
+    with SEEN:                                      # 剛配對時對方會連續報到兩次，同時新增會撞號
+        return _base().device_seen(body.get("device_id"), body.get("name"), body.get("platform"))
 
 
 def api_m_usage(h, q, body):

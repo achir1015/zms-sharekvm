@@ -20,6 +20,7 @@ const CORE = [
   'js/crypt.js',
   'js/broker.js',
   'js/local.js',
+  'js/native.js',
   'js/net.js',
   'js/xfer.js',
   'js/screen.js',

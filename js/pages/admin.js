@@ -26,17 +26,17 @@
     about() {
       this.card('資料助秘共用鍵盤滑鼠螢幕工具',
         h('div', { class: 'about' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {},
-          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), WEB ? '　線上版（資料只存在這個瀏覽器）' : P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
+          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), P.mobileApp ? '　' + P.platformName() + ' App（資料只存在這台裝置）' : WEB ? '　線上版（資料只存在這個瀏覽器）' : P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
           h('p', {}, '開發：吳玉柱 先生 與 Claude AI Opus 5.6'),
           h('p', { class: 'muted small' }, '功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 等工具的概念，全部重新撰寫。裝置之間以 WebRTC 點對點加密連線，配對伺服器只負責牽線、看不到內容；本程式不記錄您按了哪些鍵，也不儲存剪貼簿內容。教學語音以 IndexTTS 依真人聲音樣本產生。'),
-          h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad、Android 的 App 會陸續推出。'))),
+          h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad 可以安裝 App：', h('a', { href: SITE + 'ios/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'ios/'); } }, SITE + 'ios/'), '。Android App 之後推出。'))),
         h('div', { class: 'acts' },
           h('button', { class: 'primary', onclick: () => global.App.checkUpdate(true) }, '🔄 檢查更新'),
-          WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
+          P.mobileApp ? null : WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
           h('button', { onclick: () => global.Guide.menu() }, '🔊 播放語音教學')));
       this.card('做不到的事', h('ul', {},
-        WEB ? h('li', {}, '瀏覽器不能接管整台電腦的滑鼠鍵盤，也不能被別台操作。推到螢幕邊緣就切換，要用 Windows 或 Mac 電腦版。') : null,
-        WEB ? h('li', {}, '網頁要開著才連得上；手機鎖定螢幕或切到別的 App 一陣子，連線會暫停，回來會自動重連。') : null,
+        WEB ? h('li', {}, (P.mobileApp ? '手機、平板不能把自己的滑鼠鍵盤分享給電腦，也不能' : '瀏覽器不能接管整台電腦的滑鼠鍵盤，也不能') + '被別台操作。推到螢幕邊緣就切換，要用 Windows 或 Mac 電腦版。') : null,
+        WEB ? h('li', {}, (P.mobileApp ? 'App 要開著才連得上；' : '網頁要開著才連得上；') + '手機鎖定螢幕或切到別的 App 一陣子，連線會暫停，回來會自動重連。') : null,
         P.isMac() ? h('li', {}, 'Mac 的登入與鎖定畫面，系統不允許任何程式從遠端操作；正在輸入密碼時，這台 Mac 的鍵盤也暫時不能拿去操作別台。') : null,
         h('li', {}, 'Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作，請到那台按。'),
         h('li', {}, '以系統管理員身分執行的視窗，要在被操作的那台把本程式也用系統管理員身分重新啟動（系統 → 這台電腦）。'),
@@ -83,8 +83,11 @@
         P.touch ? row('手指操作方式', pick('touch', [['direct', '直接點'], ['pad', '像觸控板一樣移動游標']])) : null,
         row('剪貼簿', pick('clip', [['auto', '接收電腦複製的內容'], ['off', '不同步']])),
         row(P.macKb() ? '操作 Windows 時對調 Ctrl 與 ⌘' : '操作 Mac 時對調 Ctrl 與 ⌘', h('input', { type: 'checkbox', checked: m.mac_keys, onchange: (e) => this.save({ mac_keys: e.target.checked }) }), P.macKb() ? '開啟時：按 ⌘C，Windows 收到 Ctrl＋C' : '開啟時：按 Ctrl＋C，Mac 收到 ⌘C'));
-      this.card('清除這個瀏覽器的資料', h('p', { class: 'hint' }, '在別人或公用的電腦上用完，請清除。清除後這個瀏覽器不能再連到您的電腦，要重新配對。'),
-        h('div', { class: 'acts' }, h('button', { class: 'danger', id: 'webWipe', onclick: async () => { if (await UI.confirm('會移除配對、設定、紀錄，以及還沒儲存的檔案，不能復原。', '清除', '清除這個瀏覽器的資料？')) { await P.api('wipe'); location.replace(location.pathname); } } }, '🧹 清除資料')));
+      const here = P.mobileApp ? '這台裝置' : '這個瀏覽器';
+      if (P.mobileApp) this.card('App 功能', row('切回 App 時，自動送出剛複製的內容', h('input', { type: 'checkbox', checked: !!(await P.get('pref')).autoclip, onchange: async (e) => { await P.api('pref', { autoclip: e.target.checked }); UI.toast('已儲存', 'ok'); } }), '開啟後，在別的 App 複製的文字、圖片會送到所有在線上的電腦，包含複製的密碼'),
+        h('p', { class: 'hint small' }, '每次都跳出「允許貼上」？到「設定 → App → 共用鍵鼠螢幕 → 從其他 App 貼上」選「允許」。'));
+      this.card('清除' + here + '的資料', h('p', { class: 'hint' }, (P.mobileApp ? '裝置要給別人使用時，請清除。' : '在別人或公用的電腦上用完，請清除。') + '清除後' + here + '不能再連到您的電腦，要重新配對。'),
+        h('div', { class: 'acts' }, h('button', { class: 'danger', id: 'webWipe', onclick: async () => { if (await UI.confirm(P.mobileApp ? '會移除配對、設定與紀錄，不能復原。收到的檔案會留在「檔案」App。' : '會移除配對、設定、紀錄，以及還沒儲存的檔案，不能復原。', '清除', '清除' + here + '的資料？')) { await P.api('wipe'); location.replace(location.pathname); } } }, '🧹 清除資料')));
     },
 
     async net() {

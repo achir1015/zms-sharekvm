@@ -363,12 +363,25 @@
     return n;
   };
 
+  /** 手機切回來：在背景太久連線會斷掉，但系統不一定會通知。問一聲，沒有回應就整個重新連線（比等逾時快很多） */
+  N.wake = async function (ms) {
+    if (!G) return;
+    if (ms < 4000) { N.discover(); return; }
+    if (ms > 30000) { await restart(); return; }                       // 這麼久，系統一定已經把連線收掉了
+    const t = Date.now(), my = epoch, ls = [...N.links.values()].filter((L) => L.open);
+    ls.forEach((L) => L.send({ t: 'p', n: performance.now() }));
+    await wait(1500);
+    if (my !== epoch || !G) return;
+    if (![...N.links.values()].some((L) => L.open && L.last >= t)) await restart(); else N.discover();
+  };
+
   N.start = async function () { P.wsStart(); await N.reload(); };
   N.stop = () => { epoch++; [me, hubB].forEach((b) => b && b.close()); [...N.links.values()].forEach((L) => L.close('已關閉')); };
   addEventListener('pagehide', N.stop);
   if (!P.desktop) {
     addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });          // 手機按上一頁回來：連線已關掉，重新載入
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) N.discover(); });
+    let away = 0;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else { N.wake(away ? Date.now() - away : 0); away = 0; } });
   }
   global.Net = N;
 })(window);
