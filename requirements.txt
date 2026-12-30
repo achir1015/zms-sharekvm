@@ -4,3 +4,5 @@ cryptography==51.0.1
 certifi==2026.11.20
 pillow==13.0.0
 pyinstaller
+pyobjc-framework-ScreenCaptureKit; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices; sys_platform == "darwin"

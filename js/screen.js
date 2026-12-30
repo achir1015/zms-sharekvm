@@ -23,6 +23,7 @@
     const cv = document.createElement('canvas'), cx = cv.getContext('2d');
     cv.width = 1280; cv.height = 720;
     const off = P.onHost(async (m) => {
+      if (m.t === 'cap_err') S.stopSharing(m.text);
       if (m.t !== 'bin') return;
       P.wsSend({ t: 'cap_ack' });
       const im = await createImageBitmap(new Blob([new Uint8Array(m.data, 1)], { type: 'image/jpeg' }));
@@ -37,11 +38,12 @@
     if (src && src.key === key) return src.stream;
     if (src) src.stop();
     let stream, extra = null;
-    if (N.screens.length > 1 || S.forceMon) ({ stream, extra } = monStream(mon, q)); else stream = await screenStream(q);
+    if (N.screens.length > 1 || S.forceMon || P.isMac()) ({ stream, extra } = monStream(mon, q)); else stream = await screenStream(q);
     const me = src = { key, stream, stop() { stream.getTracks().forEach((t) => t.stop()); if (extra) extra(); if (src === me) src = null; } };
     return stream;
   }
   async function share(L, m) {
+    if (P.isMac() && N.cfg.perm && !N.cfg.perm.screen) { L.send({ t: 'vx', err: '對方的 Mac 還沒有開啟「螢幕與系統錄音」權限' }); return; }
     if (!N.allowed(L, 'view')) { L.send({ t: 'deny', what: 'view' }); return; }
     unshare(L.id, true);
     const q = Q[m.q] || Q[N.cfg.machine.quality] || Q.auto;
@@ -72,7 +74,7 @@
     N.emit('sharing');
   }
   /** 這台的使用者按「停止分享」 */
-  S.stopSharing = () => { for (const id of [...S.sharing.keys()]) { const L = S.sharing.get(id).L; L.send({ t: 'vx', err: '對方停止分享畫面' }); unshare(id, true); } idle(); };
+  S.stopSharing = (why) => { for (const id of [...S.sharing.keys()]) { const L = S.sharing.get(id).L; L.send({ t: 'vx', err: typeof why === 'string' ? why : '對方停止分享畫面' }); unshare(id, true); } idle(); };
 
   // ---------------------------------------------------------------- 看別台
   S.watch = function (id, mon, q) {

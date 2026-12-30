@@ -12,7 +12,10 @@ import threading
 
 if "--inputd" in sys.argv:                 # 輸入小程序：不載入其他東西，啟動快、佔用少
     _i = sys.argv.index("--inputd")
-    from km.inputd import main as _inputd
+    if sys.platform == "darwin":
+        from km.inputd_mac import main as _inputd
+    else:
+        from km.inputd import main as _inputd
     _inputd(sys.argv[_i + 1], sys.argv[_i + 2])
     os._exit(0)
 
@@ -101,6 +104,20 @@ class NativeApi:
             pass
         return True
 
+    def show(self):
+        """Mac：已經開著時又從 Finder 或 Dock 打開 → 把視窗叫回來。"""
+        from AppKit import NSApplication
+        from PyObjCTools import AppHelper
+
+        def run():
+            app = NSApplication.sharedApplication()
+            for w in app.windows():
+                if w.isMiniaturized():
+                    w.deminiaturize_(None)
+            app.activateIgnoringOtherApps_(True)
+        AppHelper.callAfter(run)
+        return True
+
     def on_top(self, on):
         try:
             self._window.on_top = bool(on)
@@ -118,6 +135,29 @@ class NativeApi:
                 "Runtime.evaluate", json.dumps(dict(expression=js, userGesture=True)))
         form.Invoke(Func[Type](_run))
         return True
+
+
+def _mac_webview(win):
+    """Mac：視窗縮小或被擋住時，連線引擎仍要全速執行（系統預設會讓背景網頁變慢、讓程式打盹）。"""
+    from Foundation import NSProcessInfo
+    from PyObjCTools import AppHelper
+    _mac_webview.keep = NSProcessInfo.processInfo().beginActivityWithOptions_reason_(0x00FFFFFF & ~(1 << 20), "共用鍵盤滑鼠連線中")
+
+    def run():
+        try:
+            from webview.platforms.cocoa import BrowserView
+            wv = BrowserView.instances[win.uid].webview
+            p = wv.configuration().preferences()
+            for name, v in (("_setICECandidateFilteringEnabled_", False),          # 跨網段：連線候選用真實 IP
+                            ("_setHiddenPageDOMTimerThrottlingEnabled_", False), ("_setHiddenPageDOMTimerThrottlingAutoIncreases_", False),
+                            ("_setPageVisibilityBasedProcessSuppressionEnabled_", False), ("setInactiveSchedulingPolicy_", 2)):
+                if p.respondsToSelector_(name.replace("_", ":") if not name.startswith("_") else "_" + name[1:].replace("_", ":")):
+                    getattr(p, name)(v)
+            if wv.respondsToSelector_("_setWindowOcclusionDetectionEnabled:"):
+                wv._setWindowOcclusionDetectionEnabled_(False)
+        except Exception as e:
+            print("mac webview:", e, flush=True)
+    AppHelper.callAfter(run)
 
 
 def run_web(port):
@@ -148,6 +188,8 @@ def run_desktop():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ZMS.ShareKVM")
         except Exception:
             pass
+    if sys.platform == "darwin":
+        from km import cap_mac, clip_mac  # noqa: F401  （先在主執行緒載入，避免兩個執行緒同時載入系統功能）
     import webview
     from km import server
     from km.settings import data_dir
@@ -167,6 +209,16 @@ def run_desktop():
         server.stop_database()
 
     win.events.closed += on_closed
+    if sys.platform == "darwin":
+        win.events.before_load += lambda *a: _mac_webview(win)
+
+        def park(*a):
+            from PyObjCTools import AppHelper
+            from km import park_mac
+            from webview.platforms.cocoa import BrowserView
+            v = BrowserView.instances[win.uid]
+            AppHelper.callAfter(lambda: park_mac.attach(v.window, v.webview))
+        win.events.loaded += park
     webview.start(gui="edgechromium" if os.name == "nt" else None, private_mode=False,
                   storage_path=os.path.join(data_dir(), "webview"), debug=bool(os.environ.get("KM_DEBUG")))
     server.stop_database()

@@ -223,7 +223,23 @@ def create_desktop_shortcut():
 _RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
+def _agent():
+    return os.path.expanduser("~/Library/LaunchAgents/com.achir.zmssharekvm.plist")
+
+
+def relaunch():
+    """macOS：等本程式結束後重新開啟（螢幕錄製權限要重開才生效）。"""
+    app = current_app_bundle()
+    if not app:
+        from .core import BizError
+        raise BizError("開發模式不能使用，請在安裝版使用此功能")
+    subprocess.Popen(["/bin/bash", "-c", 'while kill -0 "$0" 2>/dev/null; do sleep 0.3; done; sleep 1; open "$1"', str(os.getpid()), app],
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def autostart():
+    if sys.platform == "darwin":
+        return os.path.isfile(_agent())
     if os.name != "nt":
         return False
     import winreg
@@ -235,6 +251,16 @@ def autostart():
 
 
 def set_autostart(on):
+    if current_app_bundle():                          # macOS：登入後由系統開啟（使用者的 LaunchAgents，不需要管理員密碼）
+        import plistlib
+        if on:
+            os.makedirs(os.path.dirname(_agent()), exist_ok=True)
+            with open(_agent(), "wb") as f:
+                plistlib.dump(dict(Label="com.achir.zmssharekvm", RunAtLoad=True,
+                                   ProgramArguments=["/usr/bin/open", current_app_bundle(), "--args", "--min"]), f)
+        elif os.path.isfile(_agent()):
+            os.remove(_agent())
+        return
     if os.name != "nt" or not getattr(sys, "frozen", False):
         from .core import BizError
         raise BizError("開發模式不能設定，請在安裝版使用此功能")

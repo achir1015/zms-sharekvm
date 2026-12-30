@@ -54,6 +54,7 @@ class Switcher:
         self.edge_dir = ""
         self.keys_dev = ""              # 「看畫面」視窗取得鍵盤時，只有鍵盤送到這台
         self.locked = False
+        self.esc = False                # Mac 筆電沒有 Home 鍵：多一組 Esc 當緊急返回
 
     # ------------------------------------------------------------ 設定
     def configure(self, enabled=None, me=None, devs=None, opts=None):
@@ -275,7 +276,7 @@ class Switcher:
         """Ctrl＋Alt＋數字：1 回這台、2～9 依排列順序切換；Ctrl＋Alt＋L 鎖定；Ctrl＋Alt＋Home 一律回這台。"""
         if not self.opts.get("hotkeys", True) or self._mods() != {"ctrl", "alt"}:
             return False
-        if code == "Home":
+        if code == "Home" or (self.esc and code == "Escape"):
             if not self.active:
                 return False
             self.go("", "hotkey")

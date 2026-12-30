@@ -26,15 +26,16 @@
     about() {
       this.card('資料助秘共用鍵盤滑鼠螢幕工具',
         h('div', { class: 'about' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {},
-          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
+          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
           h('p', {}, '開發：吳玉柱 先生 與 Claude AI Opus 5.6'),
           h('p', { class: 'muted small' }, '功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 等工具的概念，全部重新撰寫。裝置之間以 WebRTC 點對點加密連線，配對伺服器只負責牽線、看不到內容；本程式不記錄您按了哪些鍵，也不儲存剪貼簿內容。教學語音以 IndexTTS 依真人聲音樣本產生。'),
-          h('p', { class: 'muted small' }, 'Mac、線上版、iPhone、iPad、Android 版會陸續推出。'))),
+          h('p', { class: 'muted small' }, '線上版、iPhone、iPad、Android 版會陸續推出。'))),
         h('div', { class: 'acts' },
           h('button', { class: 'primary', onclick: () => global.App.checkUpdate(true) }, '🔄 檢查更新'),
           h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
           h('button', { onclick: () => global.Guide.menu() }, '🔊 播放語音教學')));
       this.card('做不到的事', h('ul', {},
+        P.isMac() ? h('li', {}, 'Mac 的登入與鎖定畫面，系統不允許任何程式從遠端操作；正在輸入密碼時，這台 Mac 的鍵盤也暫時不能拿去操作別台。') : null,
         h('li', {}, 'Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作，請到那台按。'),
         h('li', {}, '以系統管理員身分執行的視窗，要在被操作的那台把本程式也用系統管理員身分重新啟動（系統 → 這台電腦）。'),
         h('li', {}, '兩邊的網路防火牆都很嚴時可能無法直接連線，需要自備 TURN 中繼伺服器（系統 → 連線）。')));
@@ -49,18 +50,20 @@
       const ck = (k, f) => h('input', { type: 'checkbox', checked: !!m[k], disabled: !can(f), onchange: (e) => this.save({ [k]: e.target.checked }) });
       const pick = (k, f, xs) => h('select', { disabled: !can(f), onchange: (e) => this.save({ [k]: e.target.value }) }, xs.map(([v, t]) => h('option', { value: v, selected: m[k] === v }, t)));
       const num = (k, f, min, max) => h('input', { type: 'number', min, max, value: m[k], disabled: !can(f), onchange: (e) => this.save({ [k]: Math.max(min, Math.min(max, Number(e.target.value) || 0)) }) });
+      const perm = h('div'); this.body.append(perm); global.App.macPerm(perm, true);
       const name = h('input', { value: m.name, maxlength: 40, disabled: !can('DEV'), onchange: (e) => this.save({ name: e.target.value.trim() }) });
       const row = (t, el, hint) => h('label', { class: 'set' }, h('span', {}, t, hint ? h('small', {}, hint) : null), el);
       this.card('這台電腦', row('裝置名稱', name, '其他裝置會看到這個名稱'),
-        P.can('SYS', 2) ? row('Windows 開機後自動啟動', h('input', { type: 'checkbox', checked: r.autostart, onchange: async (e) => { try { await P.api('autostart', { on: e.target.checked }); UI.toast('已儲存', 'ok'); } catch (x) { UI.toast(x.message, 'err'); e.target.checked = !e.target.checked; } } }), '縮小啟動，不用登入本程式就能被自己的裝置操作') : null,
+        P.can('SYS', 2) ? row(P.isMac() ? '登入 Mac 後自動啟動' : 'Windows 開機後自動啟動', h('input', { type: 'checkbox', checked: r.autostart, onchange: async (e) => { try { await P.api('autostart', { on: e.target.checked }); UI.toast('已儲存', 'ok'); } catch (x) { UI.toast(x.message, 'err'); e.target.checked = !e.target.checked; } } }), '縮小啟動，不用登入本程式就能被自己的裝置操作') : null,
         row('允許別台操作這台', ck('allow_control', 'DEV'), '關掉後所有裝置都不能操作；個別裝置在「配對裝置」設定'),
         row('允許別台看這台的畫面', ck('allow_view', 'SCR')),
-        P.can('SYS', 2) ? row('系統管理員身分', r.elevated ? h('span', { class: 'pill ok' }, '目前就是') : h('button', { onclick: async () => { if (await UI.confirm('重新啟動後，別台也能操作這台「以系統管理員身分執行」的視窗。Windows 會再跳出一次確認。', '重新啟動')) { try { await P.api('elevate'); } catch (e) { UI.toast(e.message, 'err'); } } } }, '以系統管理員身分重新啟動'), '要操作系統管理員視窗時才需要') : null);
+        P.can('SYS', 2) && !P.isMac() ? row('系統管理員身分', r.elevated ? h('span', { class: 'pill ok' }, '目前就是') : h('button', { onclick: async () => { if (await UI.confirm('重新啟動後，別台也能操作這台「以系統管理員身分執行」的視窗。Windows 會再跳出一次確認。', '重新啟動')) { try { await P.api('elevate'); } catch (e) { UI.toast(e.message, 'err'); } } } }, '以系統管理員身分重新啟動'), '要操作系統管理員視窗時才需要') : null);
       this.card('滑鼠切換', row('滑鼠移到螢幕邊緣就切換', ck('edge', 'KVM'), '關掉後只用快速鍵與按鈕'),
         row('在邊緣停留多久才切換（毫秒）', num('edge_delay', 'KVM', 0, 2000), '常常不小心切過去就調大一點'),
-        row('要同時按住按鍵才切換', pick('edge_key', 'KVM', [['', '不用'], ['ctrl', 'Ctrl'], ['shift', 'Shift'], ['alt', 'Alt']])),
+        row('要同時按住按鍵才切換', pick('edge_key', 'KVM', P.isMac() ? [['', '不用'], ['ctrl', '⌃ Control'], ['shift', '⇧ Shift'], ['alt', '⌥ Option'], ['meta', '⌘ Command']] : [['', '不用'], ['ctrl', 'Ctrl'], ['shift', 'Shift'], ['alt', 'Alt']])),
         row('角落不切換的範圍（點）', num('corner', 'KVM', 0, 300), '避免點「關閉」或「開始」時切過去'),
-        row('使用快速鍵', ck('hotkeys', 'KVM'), 'Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、Home 緊急返回'),
+        row('使用快速鍵', ck('hotkeys', 'KVM'), P.hk('Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、Home 緊急返回')),
+        P.isMac() ? row('和 Windows 之間對調 Ctrl 與 ⌘', ck('mac_keys', 'KVM'), '開啟時：用這台按 ⌘C，Windows 收到 Ctrl＋C；用 Windows 按 Ctrl＋C，這台收到 ⌘C') : null,
         row('切換時顯示提示', ck('tip', 'KVM')), row('拖檔案到邊緣時出現放置區', ck('drop', 'KVM')));
       this.card('看畫面、剪貼簿與收檔', row('看畫面的畫質', pick('quality', 'SCR', [['auto', '自動'], ['sharp', '清晰（看文字）'], ['smooth', '順暢（看影片）'], ['save', '省流量']])),
         row('剪貼簿自動同步的大小上限（MB）', num('clip_max_mb', 'XFER', 1, 500), '超過的圖片或檔案不會自動同步，可以用傳檔'),

@@ -27,7 +27,7 @@
   /** only：desktop＝電腦版；local＝線上版與手機 App；web＝只有線上版；app＝只有手機 App */
   function lessonList() {
     const P = global.Platform;
-    const ok = { desktop: P.desktop, local: !P.desktop, web: !P.desktop && !P.mobileApp, app: P.mobileApp };
+    const ok = { desktop: P.desktop, local: !P.desktop, web: !P.desktop && !P.mobileApp, app: P.mobileApp, mac: P.isMac() };
     return (global.KM_LESSONS || []).filter((L) => !L.only || ok[L.only]);
   }
 
@@ -68,20 +68,21 @@
     let res = 'done';
     while (me.idx < L.steps.length && !me.stop) {
       const st = L.steps[me.idx];
+      const say = (global.Platform.isMac() && st.mac) || st.say;
       try { await doAction(st.do); } catch (e) { /* 示範動作失敗不影響教學 */ }
       const el = st.sel ? document.querySelector(st.sel) : null;
       if (el && !el.closest('.topbar')) el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.6 ? 'start' : 'center' });      // 視窗小或文字放大時，先捲到看得見的地方
       const nav = { next: false, prev: false };
       bubble.innerHTML = '';
       bubble.append(h('div', { class: 'who' }, h('img', { src: 'icons/icon-192.png', alt: '' }), '小柯（' + L.title + '　' + (me.idx + 1) + '／' + L.steps.length + '）'),
-        h('div', { class: 'say' }, st.say),
+        h('div', { class: 'say' }, say),
         h('div', { class: 'acts' },
           h('button', { onclick: () => { me.stop = true; res = 'stop'; wake(); } }, '結束'),
           me.idx > 0 ? h('button', { onclick: () => { nav.prev = true; wake(); } }, '上一句') : null,
           h('button', { class: 'primary', onclick: () => { nav.next = true; wake(); } }, '下一句 ▶')));
       place(hole, bubble, el);
       const keep = setInterval(() => place(hole, bubble, el), 400);      // 畫面變動（舞台縮放、清單滑出）時跟著移動
-      await speak(me, L.id + '-' + (me.idx + 1), st.say);
+      await speak(me, L.id + '-' + (me.idx + 1) + (say === st.say ? '' : '-mac'), say);
       if (!me.stop && !nav.prev && !nav.next) await new Promise((r) => { me.wake = r; setTimeout(r, 900); });
       clearInterval(keep);
       if (me.stop) break;

@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-SUPPORTED = os.name == "nt"
+SUPPORTED = os.name == "nt" or sys.platform == "darwin"
 
 
 class InputBridge:
@@ -21,6 +21,7 @@ class InputBridge:
         self.stopped = False
         self.screens = []
         self.elevated = False
+        self.ax = sys.platform != "darwin"      # Mac：有沒有「輔助使用」權限
         self.layout = None              # 最近一次的排列設定：小程序重開時補送
 
     def start(self):
@@ -74,6 +75,8 @@ class InputBridge:
             if m["t"] in ("hello", "screens"):
                 self.screens = m["screens"]
                 self.elevated = m.get("elevated", self.elevated)
+            if m["t"] in ("hello", "perm") and "ax" in m:
+                self.ax = bool(m["ax"])
             self.on_event(m)
 
     def send(self, m):

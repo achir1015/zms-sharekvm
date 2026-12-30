@@ -39,10 +39,14 @@
     pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
   });
 
+  /** Mac 與 Windows 之間對調 Ctrl 和 ⌘：複製貼上這些習慣才會一致（⌘C ↔ Ctrl＋C）。只在 Mac 這一端轉換，另一端不用設定。 */
+  const SWAP = { ControlLeft: 'MetaLeft', MetaLeft: 'ControlLeft', ControlRight: 'MetaRight', MetaRight: 'ControlRight' };
+  N.swap = (plat, evs) => (P.isMac() && plat === 'Windows' && N.cfg.machine.mac_keys ? evs.map((e) => (e[0] === 'k' && SWAP[e[1]] ? ['k', SWAP[e[1]], e[2]] : e)) : evs);
+
   // ================================================================ 與一台裝置的連線
   class Link {
     constructor(who, offerer) {
-      this.id = who.id; this.name = who.name || '裝置'; this.platform = who.platform || ''; this.offerer = offerer;
+      this.id = who.id; this.name = who.name || '裝置'; this.platform = who.platform || ''; this.bid = who.bid || ''; this.offerer = offerer;
       this.lid = C.rand(6); this.open = false; this.info = null; this.rtt = 0; this.seq = 0; this.rseq = 0; this.last = Date.now(); this.born = Date.now(); this.pos = [0, 0];
       const pc = this.pc = new RTCPeerConnection(N.rtcConfig());
       this.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 });
@@ -69,11 +73,12 @@
     hi() {
       const m = N.cfg.machine, d = N.dev(this.id) || {};
       this.send({ t: 'hi', name: m.name, platform: P.platformName(), screens: N.screens, ver: global.KM_VERSION,
-        can: { control: !!(m.allow_control && d.allow_control !== 0 && N.cfg.native), view: !!(m.allow_view && d.allow_view !== 0), clip: m.clip !== 'off' && d.allow_clip !== 0, file: d.allow_file !== 0 } });
+        can: { control: !!(m.allow_control && d.allow_control !== 0 && N.cfg.native), view: !!(m.allow_view && d.allow_view !== 0 && !(N.cfg.perm && !N.cfg.perm.screen)), clip: m.clip !== 'off' && d.allow_clip !== 0, file: d.allow_file !== 0 } });
     }
     /** 送出輸入事件：純移動走不重送的通道；其他走可靠通道並附上目前位置，點下去的地方才會準 */
     input(evs) {
       if (!this.open) return;
+      evs = N.swap(this.platform, evs);
       const lastMove = [...evs].reverse().find((e) => e[0] === 'm' || e[0] === 'enter');
       if (lastMove) this.pos = [lastMove[1], lastMove[2]];
       this.seq++;
@@ -130,7 +135,7 @@
   };
   function onInput(L, e) {
     if (!N.allowed(L, 'control')) { if (Date.now() - (L.denied || 0) > 3000) { L.denied = Date.now(); L.send({ t: 'deny', what: 'control' }); } return; }
-    P.wsSend({ t: 'inject', src: L.id, e });
+    P.wsSend({ t: 'inject', src: L.id, e: N.swap(L.platform, e) });
     const end = e.some((x) => x[0] === 'leave');
     const by = end ? '' : L.id;
     if (N.controlledBy !== by) { N.controlledBy = by; emit('controlled'); }
@@ -184,6 +189,8 @@
     const o = await G.open(m.payload);
     if (!o || !o.me || o.me.id === N.cfg.machine.device_id || blocked(o.me.id)) return;
     const back = async (type, x) => via.send(type, o.me.bid, await G.seal(x));
+    const was = N.links.get(o.me.id);
+    if (was && was.bid && o.me.bid && was.bid !== o.me.bid) was.close('重新啟動了');      // 代號換了＝對方重開過程式，舊的連線已經沒用，不必等逾時
     if (o.k === 'hello') {
       roster.set(o.me.id, Object.assign(o.me, { at: Date.now() }));
       for (const [k, r] of roster) if (Date.now() - r.at > 100000) roster.delete(k);      // 太久沒報到的不再介紹給別人
@@ -205,7 +212,7 @@
   }
   async function takeOffer(o) {
     const cur = N.links.get(o.me.id);
-    if (cur && cur.open && Date.now() - cur.last < 5000) return null;
+    if (cur && cur.open && Date.now() - cur.last < 5000 && cur.bid === (o.me.bid || '')) return null;
     if (cur && !cur.open && cur.offerer && N.cfg.machine.device_id < o.me.id) return null;   // 同時發起：代號小的優先
     if (cur) cur.close('重新連線');
     const L = new Link(o.me, false);
@@ -224,7 +231,7 @@
       const o = r.sealed && await G.open(r.sealed);
       if (!o || o.k !== 'answer') throw new Error('對方沒有接受（可能不是同一個群組）');
       if (N.links.has(o.me.id)) { L.close(); return o.me; }
-      L.id = o.me.id; L.name = o.me.name; L.platform = o.me.platform;
+      L.id = o.me.id; L.name = o.me.name; L.platform = o.me.platform; L.bid = o.me.bid || '';
       N.links.set(L.id, L);
       await L.accept(o.sdp);
       return o.me;
@@ -274,8 +281,11 @@
       case 'hello': case 'screens':
         N.elevated = ev.elevated !== undefined ? ev.elevated : N.elevated;
         if (ev.screens && ev.screens.length) { N.screens = ev.screens; if (N.cfg) N.links.forEach((L) => L.hi()); }
-        N.layout(true); emit('screens'); break;
-      case 'in': { const p = N.peer(ev.dev); if (p) p.input(ev.e); break; }
+        N.layout(true); emit('screens');
+        if (P.isMac() && ev.t === 'hello') N.reload().catch((e) => console.warn(e));
+        break;
+      case 'perm': N.reload().catch((e) => console.warn(e)); break;
+      case 'in': { const p = N.peer(ev.dev); if (p) p.input(p.virtual ? N.swap(p.platform, ev.e) : ev.e); break; }
       case 'active': setActive(ev.dev, ev.reason); break;
       case 'hotkey':
         if (ev.name === 'lock') { N.locked = ev.on; P.wsSend({ t: 'tip', text: ev.on ? '已鎖定在目前這台' : '已解除鎖定' }); emit('lock'); }
@@ -293,7 +303,7 @@
   });
   function setActive(dev, reason) {
     if (N.active && N.activeAt) P.api('m_usage', { kind: 'kvm', device_id: N.active, name: N.nameOf(N.active), seconds: Math.round((Date.now() - N.activeAt) / 1000) }).catch(() => 0);
-    if (dev !== N.active && reason !== 'down') N.log(dev ? '切換到 ' + N.nameOf(dev) : '回到這台電腦' + ({ offline: '（對方離線）', secure: '（Windows 安全畫面）', lost: '（連線引擎沒有回應）' }[reason] || ''));
+    if (dev !== N.active && reason !== 'down') N.log(dev ? '切換到 ' + N.nameOf(dev) : '回到這台電腦' + ({ offline: '（對方離線）', secure: P.isMac() ? '（螢幕鎖定）' : '（Windows 安全畫面）', lost: '（連線引擎沒有回應）' }[reason] || ''));
     N.active = dev; N.activeAt = dev ? Date.now() : 0;
     if (dev && N.cfg.machine.clip === 'follow') N.pushClip(dev);
     emit('active', dev);

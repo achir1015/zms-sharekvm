@@ -141,9 +141,9 @@ def main():
     done = json.load(open(MANIFEST, encoding="utf-8")) if os.path.isfile(MANIFEST) else {}
     n = 0
     for L in lessons():
-        for i, st in enumerate(L["steps"]):
-            key = "%s-%d" % (L["id"], i + 1)
-            text = st["say"]
+        for i, st, mac in [(i, st, m) for i, st in enumerate(L["steps"]) for m in (False, True) if not m or st.get("mac")]:
+            key = "%s-%d%s" % (L["id"], i + 1, "-mac" if mac else "")
+            text = st["mac"] if mac else st["say"]
             h = hashlib.sha1(("indextts2.5:" + VOICE_ID + text).encode("utf-8")).hexdigest()
             path = os.path.join(OUT, key + ".mp3")
             if done.get(key) == h and os.path.isfile(path):

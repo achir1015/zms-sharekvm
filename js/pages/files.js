@@ -53,7 +53,7 @@
       const sel = h('select', { disabled: ro, id: 'clipMode', onchange: async () => { try { await P.api('machine', { clip: sel.value }); UI.toast('已儲存', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, [['auto', '複製後立刻同步到所有裝置'], ['follow', '切換到別台時才送過去'], ['off', '不同步']].map(([k, t]) => h('option', { value: k, selected: m.clip === k }, t)));
       const what = !c ? '（開啟程式後還沒有複製過東西）' : c.kind === 'text' ? '文字，' + [...c.text].length + ' 個字' : c.kind === 'image' ? '圖片，' + F.size(c.size) : '檔案 ' + c.files.length + ' 個，' + F.size(c.size);
       this.clip.innerHTML = '';
-      this.clip.append(h('h2', {}, '📋 跨裝置剪貼簿'), h('p', { class: 'hint' }, '在這台按 Ctrl＋C，到另一台按 Ctrl＋V 就能貼上，文字、圖片、檔案都可以。文字與圖片只經過記憶體，檔案暫存三天，都不會存進資料庫；密碼管理程式複製的密碼不會同步。'),
+      this.clip.append(h('h2', {}, '📋 跨裝置剪貼簿'), h('p', { class: 'hint' }, P.hk('在這台按 Ctrl＋C，到另一台按 Ctrl＋V 就能貼上，文字、圖片、檔案都可以。文字與圖片只經過記憶體，檔案暫存三天，都不會存進資料庫；密碼管理程式複製的密碼不會同步。')),
         h('div', { class: 'row-flex' }, h('label', {}, '同步方式 ', sel), h('span', { class: 'grow' }), h('span', { class: 'muted' }, '最近複製：' + what), h('button', { disabled: !c || m.clip === 'off', onclick: () => UI.toast('已送給 ' + N.pushClip() + ' 台裝置', 'ok') }, '再送一次')));
     },
     async drawHist() {

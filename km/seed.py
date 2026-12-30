@@ -39,6 +39,7 @@ DEFAULT_MACHINE = {
     "edge_key": "",                  # 要按住哪個鍵才切換：'' 不用、ctrl、shift、alt
     "corner": 40,                    # 靠近角落幾點不切換
     "hotkeys": True,                 # Ctrl＋Alt＋數字
+    "mac_keys": True,                # Mac：和 Windows 之間對調 Ctrl 與 ⌘
     "tip": True,                     # 切換時顯示提示
     "drop": True,                    # 拖檔案到邊緣出現放置區
     "clip": "auto",                  # 剪貼簿：auto 複製就同步、follow 切換時才同步、off 不同步

@@ -13,7 +13,8 @@
       this.cards = h('div', { class: 'devs', id: 'kvDevs' });
       this.logBox = h('div', { class: 'log', id: 'kvLog' });
       this.kpi = h('div', { class: 'kpis' });
-      main.append(st,
+      this.perm = h('div');
+      main.append(this.perm, st,
         h('div', { class: 'card' }, h('div', { class: 'row-flex' }, h('h2', { class: 'grow' }, '🖥 螢幕排列'), h('span', { class: 'hint' }, P.can('KVM', 2) ? '把裝置拖到實際擺放的位置，滑鼠就從那個方向移過去' : '您可以切換；調整排列需要「維護」權限')), this.board),
         h('div', { class: 'grid2 wide-left' }, h('div', { class: 'card' }, h('h2', {}, '📡 裝置'), this.cards),
           h('div', { class: 'card' }, h('h2', {}, '🕘 即時紀錄'), this.logBox, h('h3', {}, '今天'), this.kpi)));
@@ -34,12 +35,14 @@
       const sw = h('button', { class: 'kv-switch' + (m.enabled ? ' on' : ''), id: 'kvToggle', role: 'switch', 'aria-checked': String(!!m.enabled), title: '開啟或暫停共用', onclick: async () => { try { await P.api('machine', { enabled: !m.enabled }); } catch (e) { UI.toast(e.message, 'err'); } } }, h('i'));
       this.stat.append(sw, h('div', { class: 'grow' },
         h('b', {}, N.active ? '正在操作：' + N.nameOf(N.active) : m.enabled ? '共用已開啟，目前操作這台電腦' : '共用已暫停'),
-        h('small', {}, N.active ? '滑鼠往回推、或按 Ctrl＋Alt＋1 回到這台' : !m.enabled ? '滑鼠鍵盤只給這台電腦使用' : on ? '把滑鼠推到螢幕邊緣就會切換；也可以按 Ctrl＋Alt＋2～9' : '目前沒有其他裝置在線上，請先配對，或到練習場試試')),
+        h('small', {}, N.active ? P.hk('滑鼠往回推、或按 Ctrl＋Alt＋1 回到這台') : !m.enabled ? '滑鼠鍵盤只給這台電腦使用' : on ? P.hk('把滑鼠推到螢幕邊緣就會切換；也可以按 Ctrl＋Alt＋2～9') : '目前沒有其他裝置在線上，請先配對，或到練習場試試')),
       N.active ? h('button', { onclick: () => N.switchTo('') }, '↩ 回到這台') : null,
-      h('button', { id: 'kvLock', class: N.locked ? 'primary' : '', disabled: !m.enabled, title: 'Ctrl＋Alt＋L', onclick: () => P.wsSend({ t: 'lock', on: !N.locked }) }, N.locked ? '🔒 已鎖定' : '🔓 鎖定在目前這台'),
+      h('button', { id: 'kvLock', class: N.locked ? 'primary' : '', disabled: !m.enabled, title: P.hk('Ctrl＋Alt＋L'), onclick: () => P.wsSend({ t: 'lock', on: !N.locked }) }, N.locked ? '🔒 已鎖定' : '🔓 鎖定在目前這台'),
       h('button', { onclick: () => global.App.go('practice') }, '🎮 練習場'));
       if (N.controlledBy) this.stat.append(h('span', { class: 'pill warn' }, N.nameOf(N.controlledBy) + ' 正在操作這台'));
       if (global.Scr.sharing.size) this.stat.append(h('span', { class: 'pill warn' }, '👁 ' + [...global.Scr.sharing.keys()].map(N.nameOf).join('、') + ' 正在看畫面'), h('button', { class: 'small', onclick: () => global.Scr.stopSharing() }, '停止分享'));
+
+      global.App.macPerm(this.perm);
 
       // ---- 排列圖
       const cols = list.map((d) => d.col), rows = list.map((d) => d.row);

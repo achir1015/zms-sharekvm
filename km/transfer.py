@@ -4,6 +4,7 @@ import secrets
 import shutil
 import threading
 import time
+import unicodedata
 
 from .core import BizError, safe_name, safe_rel
 
@@ -32,7 +33,7 @@ def prepare(paths, max_mb=2048):
             except OSError:
                 continue
             total += size
-            files.append(dict(path=fp, rel=rel, size=size))
+            files.append(dict(path=fp, rel=unicodedata.normalize("NFC", rel), size=size))     # Mac 的檔名可能把字母和符號拆開，合回來
             if len(files) > MAX_FILES:
                 raise BizError("一次最多傳 %d 個檔案，請先壓縮成 ZIP" % MAX_FILES)
     if not files:

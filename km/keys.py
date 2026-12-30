@@ -46,3 +46,25 @@ def to_native(code):
     if code.startswith("vk:") and code[3:].isdigit() and 0 < int(code[3:]) < 255:
         return int(code[3:]), 0, False
     return None
+
+
+# ==================================================================== macOS：code ↔ 虛擬鍵碼（實體按鍵位置）
+MAC = {"KeyA": 0, "KeyS": 1, "KeyD": 2, "KeyF": 3, "KeyH": 4, "KeyG": 5, "KeyZ": 6, "KeyX": 7, "KeyC": 8, "KeyV": 9, "IntlBackslash": 10,
+       "KeyB": 11, "KeyQ": 12, "KeyW": 13, "KeyE": 14, "KeyR": 15, "KeyY": 16, "KeyT": 17, "Digit1": 18, "Digit2": 19, "Digit3": 20,
+       "Digit4": 21, "Digit6": 22, "Digit5": 23, "Equal": 24, "Digit9": 25, "Digit7": 26, "Minus": 27, "Digit8": 28, "Digit0": 29,
+       "BracketRight": 30, "KeyO": 31, "KeyU": 32, "BracketLeft": 33, "KeyI": 34, "KeyP": 35, "Enter": 36, "KeyL": 37, "KeyJ": 38,
+       "Quote": 39, "KeyK": 40, "Semicolon": 41, "Backslash": 42, "Comma": 43, "Slash": 44, "KeyN": 45, "KeyM": 46, "Period": 47,
+       "Tab": 48, "Space": 49, "Backquote": 50, "Backspace": 51, "Escape": 53, "MetaRight": 54, "MetaLeft": 55, "ShiftLeft": 56,
+       "CapsLock": 57, "AltLeft": 58, "ControlLeft": 59, "ShiftRight": 60, "AltRight": 61, "ControlRight": 62,
+       "NumpadDecimal": 65, "NumpadMultiply": 67, "NumpadAdd": 69, "NumLock": 71, "NumpadDivide": 75, "NumpadEnter": 76,
+       "NumpadSubtract": 78, "Numpad0": 82, "Numpad1": 83, "Numpad2": 84, "Numpad3": 85, "Numpad4": 86, "Numpad5": 87, "Numpad6": 88,
+       "Numpad7": 89, "Numpad8": 91, "Numpad9": 92, "F5": 96, "F6": 97, "F7": 98, "F3": 99, "F8": 100, "F9": 101, "F11": 103,
+       "PrintScreen": 105, "ScrollLock": 107, "F10": 109, "ContextMenu": 110, "F12": 111, "Pause": 113, "Insert": 114, "Home": 115,
+       "PageUp": 116, "Delete": 117, "F4": 118, "End": 119, "F2": 120, "PageDown": 121, "F1": 122, "ArrowLeft": 123, "ArrowRight": 124,
+       "ArrowDown": 125, "ArrowUp": 126}
+BY_MAC = {v: k for k, v in MAC.items()}
+# 輔助鍵：code → (一般旗標, 左右各自的旗標)
+MAC_MODS = {"ControlLeft": (0x40000, 0x1), "ShiftLeft": (0x20000, 0x2), "ShiftRight": (0x20000, 0x4), "MetaLeft": (0x100000, 0x8),
+            "MetaRight": (0x100000, 0x10), "AltLeft": (0x80000, 0x20), "AltRight": (0x80000, 0x40), "ControlRight": (0x40000, 0x2000)}
+# 音量、播放鍵在 macOS 是系統事件，不是一般按鍵
+MAC_MEDIA = {"AudioVolumeUp": 0, "AudioVolumeDown": 1, "AudioVolumeMute": 7, "MediaPlayPause": 16, "MediaTrackNext": 17, "MediaTrackPrevious": 18}

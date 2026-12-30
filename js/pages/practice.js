@@ -3,6 +3,7 @@
   'use strict';
   const { h } = global.UI;
   const UI = global.UI, P = global.Platform, N = global.Net;
+  const hk = (t) => P.hk(t);                                     // Mac 顯示 ⌃⌥⌘
   const TASKS = [
     ['right', '把滑鼠推到螢幕右邊緣，進到「虛擬 Windows 桌機」', (e) => e.what === 'enter' && e.id === 'sim-win'],
     ['targets', '在虛擬電腦上依序點 1、2、3 三個圓', (e) => e.what === 'targets'],
@@ -22,7 +23,7 @@
       this.btn = h('button', { class: 'primary big', id: 'pracGo', onclick: () => { if (N.sims.size) global.Sim.stop(); else { global.Sim.start(); if (!N.cfg.machine.enabled) UI.toast('共用目前是暫停的，請先到主控台打開', 'err'); } this.draw(); } });
       this.next = h('div', { class: 'task next', id: 'pracNext' });
       main.append(h('div', { class: 'card prac-top' }, h('div', { class: 'row-flex' }, this.btn, h('div', { class: 'grow' }, this.next), h('button', { onclick: () => { this.done = {}; this.save(); this.drawTasks(); } }, '重新開始')),
-        h('p', { class: 'hint small' }, '不用第二台電腦也能練習：開啟後，螢幕左右兩邊各多一台虛擬電腦，用您真的滑鼠和鍵盤操作。卡住了就按 Ctrl＋Alt＋Home，一定會回到這台。')), this.stage,
+        h('p', { class: 'hint small' }, P.hk('不用第二台電腦也能練習：開啟後，螢幕左右兩邊各多一台虛擬電腦，用您真的滑鼠和鍵盤操作。卡住了就按 Ctrl＋Alt＋Home，一定會回到這台。'))), this.stage,
       h('div', { class: 'card' }, h('h2', {}, '練習項目'), this.tasks));
       this.off = N.on((t, d) => { if (t === 'sim') this.check(d); if (t === 'peers') this.draw(); });
       this.rs = () => N.sims.forEach((s) => s.fit());
@@ -32,7 +33,7 @@
     leave() { if (this.off) this.off(); removeEventListener('resize', this.rs); },
     save() { P.api('pref', { practice: this.done }).catch(() => 0); },
     check(e) {
-      for (const [k, t, fn] of TASKS) if (!this.done[k] && fn(e)) { this.done[k] = 1; UI.toast('✅ 完成：' + t, 'ok'); this.save(); this.drawTasks(); if (TASKS.every(([x]) => this.done[x])) UI.toast('🎉 全部完成！可以去配對真的裝置了', 'ok'); break; }
+      for (const [k, t, fn] of TASKS) if (!this.done[k] && fn(e)) { this.done[k] = 1; UI.toast('✅ 完成：' + hk(t), 'ok'); this.save(); this.drawTasks(); if (TASKS.every(([x]) => this.done[x])) UI.toast('🎉 全部完成！可以去配對真的裝置了', 'ok'); break; }
     },
     draw() {
       this.btn.textContent = N.sims.size ? '⏹ 關閉虛擬電腦' : '▶ 開啟虛擬電腦';
@@ -46,8 +47,8 @@
     drawTasks() {
       this.tasks.innerHTML = '';
       const next = TASKS.find(([k]) => !this.done[k]);
-      this.next.replaceChildren(h('span', {}, next ? String(TASKS.indexOf(next) + 1) : '✓'), next ? (N.sims.size ? next[1] : '先按左邊的按鈕，開啟虛擬電腦') : '全部完成！可以到「配對裝置」連接真的電腦了');
-      TASKS.forEach(([k, t], i) => this.tasks.append(h('div', { class: 'task' + (this.done[k] ? ' ok' : next && next[0] === k ? ' next' : '') }, h('span', {}, this.done[k] ? '✓' : String(i + 1)), t)));
+      this.next.replaceChildren(h('span', {}, next ? String(TASKS.indexOf(next) + 1) : '✓'), next ? (N.sims.size ? hk(next[1]) : '先按左邊的按鈕，開啟虛擬電腦') : '全部完成！可以到「配對裝置」連接真的電腦了');
+      TASKS.forEach(([k, t], i) => this.tasks.append(h('div', { class: 'task' + (this.done[k] ? ' ok' : next && next[0] === k ? ' next' : '') }, h('span', {}, this.done[k] ? '✓' : String(i + 1)), hk(t))));
     },
   };
   global.App.register('practice', Page);

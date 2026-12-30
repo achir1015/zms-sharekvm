@@ -9,6 +9,21 @@ from . import passwords, vault
 from .seed import DEFAULT_MACHINE, FUNC_NAMES, FUNCS, LEVEL_NAMES, ROLES
 
 
+def host_name():
+    """這台電腦的名稱；Mac 用「系統設定 → 共享」看得懂的那個名稱。"""
+    import socket
+    import subprocess
+    import sys
+    if sys.platform == "darwin":
+        try:
+            n = subprocess.run(["/usr/sbin/scutil", "--get", "ComputerName"], capture_output=True, text=True, timeout=5).stdout.strip()
+            if n:
+                return n
+        except Exception:
+            pass
+    return socket.gethostname()
+
+
 class BizError(Exception):
     """可以直接顯示給使用者看的錯誤。"""
 
@@ -234,7 +249,6 @@ class Base:
     def machine(self):
         """這台電腦的設定；第一次使用時產生裝置代號。"""
         import secrets
-        import socket
         try:
             o = json.loads(self.db.value("SELECT v FROM sys_meta WHERE k='machine'") or "{}")
         except ValueError:
@@ -245,7 +259,7 @@ class Base:
         if not m["device_id"]:
             m["device_id"] = secrets.token_hex(9)
             self._machine_write(m)
-        m["host"] = socket.gethostname()
+        m["host"] = host_name()
         m["name"] = m["name"] or m["host"]
         return m
 
@@ -255,7 +269,7 @@ class Base:
             m["turn_pw"] = vault.enc(m["turn_pw"])
         self.db.exec("REPLACE INTO sys_meta (k, v) VALUES ('machine', %s)", (json.dumps(m, ensure_ascii=False),))
 
-    NEED = {"KVM": ("enabled", "edge", "edge_delay", "edge_key", "corner", "hotkeys", "tip", "drop"),
+    NEED = {"KVM": ("enabled", "edge", "edge_delay", "edge_key", "corner", "hotkeys", "tip", "drop", "mac_keys"),
             "SCR": ("allow_view", "quality"), "XFER": ("clip", "clip_max_mb", "recv_dir"),
             "DEV": ("name", "allow_control", "broker", "turn_url", "turn_user", "turn_pw", "direct", "direct_port")}
 

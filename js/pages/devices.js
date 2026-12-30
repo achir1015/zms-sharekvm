@@ -71,7 +71,7 @@
       const draw = async () => {
         const r = await P.get('machine'), m = r.machine;
         box.replaceChildren(box.firstChild);
-        const ck = h('input', { type: 'checkbox', checked: m.direct, onchange: async () => { try { await P.api('machine', { direct: ck.checked }); if (ck.checked) UI.toast('Windows 可能會詢問防火牆，請按「允許存取」', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } draw(); } });
+        const ck = h('input', { type: 'checkbox', checked: m.direct, onchange: async () => { try { await P.api('machine', { direct: ck.checked }); if (ck.checked) UI.toast(P.isMac() ? '如果跳出防火牆或區域網路的詢問，請按「允許」' : 'Windows 可能會詢問防火牆，請按「允許存取」', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } draw(); } });
         const ip = h('input', { placeholder: '例如 192.168.10.25' });
         box.append(h('label', {}, ck, ' 開放這台被直連（連接埠 ' + m.direct_port + '）'), r.direct_error ? h('p', { class: 'err-msg' }, r.direct_error) : null,
           h('p', { class: 'hint small' }, '這台的 IP：' + (r.addrs.join('、') || '（沒有網路）') + '。只交換加密的連線資料，沒有配對的電腦連不進來。'),

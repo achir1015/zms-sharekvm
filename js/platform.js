@@ -79,6 +79,9 @@
 
   P.isMac = () => !!(P.desktop && P.state && P.state.mac);
 
+  /** 快速鍵的寫法：Mac 顯示 ⌃⌥⌘ */
+  P.hk = (s) => (P.isMac() ? s.replace(/Ctrl＋Alt＋Home/g, '⌃⌥Esc').replace(/Ctrl＋Alt＋/g, '⌃⌥').replace(/Home 緊急返回/g, 'Esc 緊急返回').replace(/Ctrl＋/g, '⌘') : s);
+
   /** 這台裝置的平台名稱 */
   P.platformName = () => {
     if (P.ios) return /iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : 'iPhone';

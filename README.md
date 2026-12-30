@@ -4,7 +4,7 @@
 
 開發：吳玉柱 先生 與 Claude AI Opus 5.6
 
-**[下載 Windows 安裝檔](https://github.com/achir1015/zms-sharekvm/releases/latest)**
+**[下載 Windows／macOS 安裝檔](https://github.com/achir1015/zms-sharekvm/releases/latest)**
 
 ![主控台：排列各台螢幕的位置](docs/images/home.png)
 
@@ -13,11 +13,13 @@
 | 平台 | 狀態 |
 | --- | --- |
 | Windows 11 | v0.9.0 |
-| macOS、線上版、iPhone、iPad、Android | 之後陸續推出 |
+| macOS 13 以上 | v0.9.0（Intel 版；Apple 晶片經 Rosetta 執行，尚未實機測試） |
+| 線上版、iPhone、iPad、Android | 之後陸續推出 |
 
 ## 功能
 
-- **共用鍵盤滑鼠**：滑鼠推到螢幕邊緣就切換，鍵盤跟著過去；支援多螢幕與不同縮放比例。快速鍵：Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、Home 緊急返回。
+- **共用鍵盤滑鼠**：滑鼠推到螢幕邊緣就切換，鍵盤跟著過去；支援多螢幕與不同縮放比例。快速鍵：Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、Home 緊急返回（Mac 按 ⌃⌥，緊急返回也可以按 ⌃⌥Esc）。
+- **Mac 與 Windows 混用**：Ctrl 與 ⌘ 自動對調，在 Mac 按 ⌘C，到 Windows 就是 Ctrl＋C。
 - **只用一個螢幕**：在這台看別台的畫面並直接操作，可以全螢幕。
 - **跨裝置剪貼簿**：文字、圖片、檔案，在這台複製，到另一台貼上。
 - **傳檔**：把檔案拖到裝置上，或拖到螢幕邊緣的放置區。
@@ -44,10 +46,18 @@
 - 每台裝置都能分開設定：能不能操作、看畫面、同步剪貼簿、收檔案。
 - 不記錄按了哪些鍵。剪貼簿的文字、圖片只經過記憶體；複製的檔案暫存三天後刪除。
 
+## Mac 第一次使用
+
+程式會引導您打開兩個系統權限（系統設定 → 隱私權與安全性）：
+
+- **輔助使用**：共用鍵盤與滑鼠。
+- **螢幕與系統錄音**：讓別台看到這台的畫面。打開後要重新啟動本程式。
+
 ## 做不到的事
 
 - Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作。
 - 以系統管理員身分執行的視窗，要在那台把本程式也用系統管理員身分重新啟動。
+- Mac 的鎖定畫面不能遠端操作；游標在密碼欄時，macOS 不讓任何程式讀取鍵盤。
 
 ## 開發
 
@@ -58,6 +68,8 @@ python -m venv .venv
 .venv\Scripts\python tools\test_switcher.py       # 切換邏輯測試
 .venv\Scripts\python tools\build_windows.py       # 打包 Windows 安裝檔
 ```
+
+macOS：`bash tools/mac_in_terminal.sh`（打包、簽章、公證），輸入測試 `tools/test_input_mac.py`。
 
 MariaDB 10.11 的 bin 與 share 放在 `packaging/mariadb`（不進 git）。
 

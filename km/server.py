@@ -239,7 +239,7 @@ def api_machine(h, q, body):
         push(dict(t="config"))
     ib = STATE["input"]
     return dict(machine=_public_machine(a.machine()), screens=ib.screens if ib else [], elevated=bool(ib and ib.elevated),
-                addrs=local_addrs(), autostart=maintenance.autostart(), direct_error=STATE["direct_error"], recv_dir=a.recv_dir())
+                addrs=local_addrs(), perm=mac_perm(), autostart=maintenance.autostart(), direct_error=STATE["direct_error"], recv_dir=a.recv_dir())
 
 
 def api_group_save(h, q, body):
@@ -293,8 +293,50 @@ def api_elevate(h, q, body):
     return {}
 
 
+def mac_perm():
+    """Mac 的兩個系統權限：ax＝輔助使用（共用鍵盤滑鼠）、screen＝螢幕錄製（讓別台看畫面）。其他系統回傳 None。"""
+    if sys.platform != "darwin":
+        return None
+    from .cap_mac import allowed
+    ib = STATE["input"]
+    return dict(ax=bool(ib and ib.ax), screen=allowed())
+
+
+def api_mac_perm(h, q, body):
+    """請系統跳出權限詢問，並打開對應的設定頁。開關一定要由使用者自己按。"""
+    _sess(h, q)
+    if sys.platform != "darwin":
+        raise BizError("只有 Mac 需要設定這個權限")
+    import subprocess
+    if body.get("what") == "screen":
+        import Quartz
+        Quartz.CGRequestScreenCaptureAccess()
+        pane = "Privacy_ScreenCapture"
+    else:
+        from ApplicationServices import AXIsProcessTrustedWithOptions
+        AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True})
+        pane = "Privacy_Accessibility"
+    subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?" + pane])
+    return mac_perm()
+
+
+def api_relaunch(h, q, body):
+    _sess(h, q)
+    maintenance.relaunch()
+    threading.Timer(0.8, lambda: STATE.get("quit") and STATE["quit"]()).start()
+    return {}
+
+
 def local_addrs():
     out = []
+    if sys.platform == "darwin":                      # Mac 用主機名稱常常查不到自己的 IP
+        import re
+        import subprocess
+        try:
+            t = subprocess.run(["/sbin/ifconfig", "-a"], capture_output=True, text=True, timeout=5).stdout
+            return [ip for ip in dict.fromkeys(re.findall(r"\n\tinet (\d+\.\d+\.\d+\.\d+)", t)) if not ip.startswith(("127.", "169.254."))]
+        except Exception:
+            return out
     try:
         for r in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             ip = r[4][0]
@@ -310,7 +352,7 @@ def api_m_config(h, q, body):
     a = _base()
     ib = STATE["input"]
     return dict(machine=a.machine(), group=a.group(), devices=a.devices(), screens=ib.screens if ib else [],
-                native=SUPPORTED and ib is not None, version=APP_VERSION)
+                native=SUPPORTED and ib is not None and ib.ax, version=APP_VERSION, perm=mac_perm())
 
 
 def api_m_seen(h, q, body):
@@ -331,8 +373,11 @@ def api_m_transfer(h, q, body):
 def _clip():
     if not SUPPORTED:
         raise BizError("這個作業系統還不能直接寫入剪貼簿")
-    from . import clip_win
-    return clip_win
+    if os.name == "nt":
+        from . import clip_win as m
+    else:
+        from . import clip_mac as m
+    return m
 
 
 def api_m_clip_text(h, q, body):
@@ -532,6 +577,10 @@ RELAY = {"layout", "inject", "release", "beat", "switch", "lock", "keys", "tip"}
 
 def on_input(ev):
     """輸入小程序 → 畫面。拖到邊緣放下的檔案先登記，畫面才能讀取。"""
+    if ev["t"] == "quit":
+        return STATE.get("quit") and STATE["quit"]()
+    if ev["t"] == "reopen":
+        return STATE["native"] and STATE["native"].show()
     if ev["t"] == "drop":
         try:
             mb = int(_base().options().get("file_max_mb") or 2048)
@@ -568,7 +617,12 @@ def cap_start(w, m):
         c.stop()
     ib = STATE["input"]
     if m.get("on") and ib and ib.screens:
-        from .cap_win import Capture
+        if os.name == "nt":
+            from .cap_win import Capture
+        else:
+            from .cap_mac import Capture, allowed
+            if not allowed():
+                return push(dict(t="cap_err", text="這台 Mac 還沒有開啟「螢幕與系統錄音」權限"))
         i = max(0, min(len(ib.screens) - 1, int(m.get("mon") or 0)))
         STATE["cap"] = Capture(w.send_bytes, ib.screens[i], fps=min(30, int(m.get("fps") or 20)), quality=int(m.get("q") or 70),
                                max_w=int(m.get("max_w") or 1920))
@@ -864,8 +918,7 @@ def start_database(st=None, watch=True):
         apply_machine()
         db.close()
         if watch and SUPPORTED:
-            from . import clip_win
-            STATE["watcher"] = clip_win.Watcher(on_clipboard)
+            STATE["watcher"] = _clip().Watcher(on_clipboard)
             STATE["watcher"].start()
     except Exception as e:
         traceback.print_exc()

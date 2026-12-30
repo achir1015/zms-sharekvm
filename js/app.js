@@ -103,7 +103,7 @@
 
   App.start = async function () {
     document.title = '資料助秘共用鍵盤滑鼠螢幕工具';
-    if (!P.desktop) { $('#splashMsg').textContent = '線上版還在製作中，目前請使用 Windows 電腦版。'; return; }
+    if (!P.desktop) { $('#splashMsg').textContent = '線上版還在製作中，目前請使用 Windows 或 Mac 電腦版。'; return; }
     const st = await waitReady();
     if (!st) return;
     P.state = st;
@@ -149,6 +149,19 @@
   };
   // 檔案放到視窗其他地方時，不要讓瀏覽器打開它
   ['dragover', 'drop'].forEach((t) => addEventListener(t, (e) => e.preventDefault()));
+
+  /** Mac 的系統權限：沒開就在畫面上一步一步引導（開關一定要使用者自己按） */
+  App.macPerm = function (box, always) {
+    const p = P.isMac() && global.Net.cfg && global.Net.cfg.perm;
+    box.innerHTML = '';
+    if (!p || (p.ax && p.screen && !always)) return;
+    const ask = (what) => async () => { try { await P.api('mac_perm', { what }); } catch (e) { global.UI.toast(e.message, 'err'); } };
+    const line = (ok, t, d, what) => h('div', { class: 'set' }, h('span', {}, (ok ? '✅ ' : '⚠️ ') + t, h('small', {}, d)), ok ? h('span', { class: 'pill ok' }, '已開啟') : h('button', { class: 'primary', onclick: ask(what) }, '去開啟'));
+    box.append(h('div', { class: 'card', id: 'macPerm' }, h('h2', {}, '🔐 Mac 權限'),
+      line(p.ax, '輔助使用', '共用鍵盤滑鼠要用。在清單找到「資料助秘共用鍵盤滑鼠螢幕工具」，打開右邊的開關', 'ax'),
+      line(p.screen, '螢幕與系統錄音', '讓別台看這台的畫面要用。打開後要重新啟動本程式', 'screen'),
+      p.screen ? null : h('div', { class: 'acts' }, h('button', { onclick: async () => { try { await P.api('relaunch'); } catch (e) { global.UI.toast(e.message, 'err'); } } }, '已經打開了，重新啟動本程式'))));
+  };
 
   function badge() {
     const N = global.Net, el = $('#syncBadge');
