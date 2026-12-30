@@ -1,0 +1,182 @@
+/* 主程式：登入、上方分頁、檔案拖放、版本更新提示。連線引擎在 net.js。 */
+(function (global) {
+  'use strict';
+  const { $, h } = global.UI;
+  const P = global.Platform;
+
+  const App = { pages: {}, cur: null, curName: '' };
+  const TABS = [
+    ['home', '🏠 主控台', 'KVM'], ['devices', '🔗 配對裝置', 'DEV'], ['view', '👁 看畫面', 'SCR'], ['files', '📁 剪貼簿與傳檔', 'XFER'],
+    ['practice', '🎮 練習場', null], ['admin', '⚙️ 系統', null],
+  ];
+
+  App.register = (name, page) => { App.pages[name] = page; };
+
+  App.go = async function (name, arg) {
+    if (App.cur && App.cur.leave) { try { App.cur.leave(); } catch (e) { /* 離開頁面時的清理錯誤不影響切換 */ } }
+    const page = App.pages[name] || App.pages.home;
+    App.cur = page; App.curName = name;
+    document.body.dataset.page = name;
+    global.UI.$$('#tabs button').forEach((b) => { b.classList.toggle('on', b.dataset.p === name); if (b.dataset.p === name) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    const main = $('#main');
+    main.innerHTML = '';
+    main.scrollTop = 0;
+    try { await page.render(main, arg); } catch (e) { console.error(e); main.append(h('div', { class: 'card err' }, '畫面載入失敗：' + e.message)); }
+    if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  };
+
+  function buildTabs() {
+    const nav = $('#tabs');
+    nav.innerHTML = '';
+    for (const [p, label, func] of TABS) {
+      if (func && !P.can(func, 1)) continue;
+      nav.append(h('button', { 'data-p': p, onclick: () => App.go(p) }, label));
+    }
+    const u = $('#btnUser');
+    if (P.desktop && P.user) {
+      u.innerHTML = ''; u.append('👤', h('span', { class: 'lbl' }, ' ' + P.user.name));
+      u.onclick = () => global.UI.menu(u, [
+        { text: '修改密碼', run: changePw },
+        { text: '登出', run: () => logout(false) },
+        { text: '登出並取消「記住我」', run: () => logout(true) },
+      ]);
+    } else {
+      u.innerHTML = P.mobileApp ? '📱<span class="lbl"> 手機版</span>' : '🌐<span class="lbl"> 線上版</span>';
+      u.onclick = () => App.go('admin');
+    }
+    $('#syncBadge').onclick = () => App.go('home');
+  }
+
+  async function changePw() {
+    const o = h('input', { type: 'password', placeholder: '舊密碼' }), n = h('input', { type: 'password', placeholder: '新密碼（至少 6 個字）' });
+    global.UI.dialog({ title: '修改密碼', body: h('div', { class: 'form' }, o, n), buttons: [{ text: '取消' }, { text: '儲存', cls: 'primary', onclick: async () => {
+      try { await P.api('password', { old: o.value, new: n.value }); global.UI.toast('密碼已更新', 'ok'); } catch (e) { global.UI.toast(e.message, 'err'); return false; }
+    } }] });
+  }
+  async function logout(forget) {
+    await P.api('logout', { forget }).catch(() => 0);
+    P.setSession(''); P.user = null;
+    sessionStorage.setItem('km_noauto', '1');
+    location.reload();
+  }
+
+  // ---------------------------------------------------------------- 電腦版：等資料庫、建立管理員、登入
+  async function waitReady() {
+    const msg = $('#splashMsg');
+    for (let i = 0; i < 400; i++) {
+      try {
+        const st = await P.get('state');
+        P.state = st;
+        if (st.error) { msg.textContent = st.error; return null; }
+        if (st.ready) return st;
+        msg.textContent = i > 6 ? '第一次使用要建立資料庫，大約 20～30 秒，請稍候…' : '資料庫啟動中…';
+      } catch (e) { msg.textContent = e.message; }
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    return null;
+  }
+  function loginDialog(st) {
+    return new Promise((resolve) => {
+      const setup = !st.has_users;
+      const uid = h('input', { placeholder: '帳號', value: setup ? 'admin' : (st.last_user || '') });
+      const name = h('input', { placeholder: '姓名' });
+      const pw = h('input', { type: 'password', placeholder: setup ? '密碼（至少 6 個字）' : '密碼' });
+      const rem = h('input', { type: 'checkbox', checked: true });
+      const err = h('div', { class: 'err-msg' });
+      const go = async () => {
+        try {
+          const r = await P.api(setup ? 'setup' : 'login', { uid: uid.value, name: name.value || uid.value, pw: pw.value, remember: rem.checked });
+          P.setSession(r.session); P.user = r.user; sessionStorage.removeItem('km_noauto'); close(); resolve(r.user);
+        } catch (e) { err.textContent = e.message; }
+      };
+      pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      const body = h('div', { class: 'form login' },
+        h('div', { class: 'login-logo' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {}, h('b', {}, '資料助秘共用鍵盤滑鼠螢幕工具'), h('small', {}, 'v' + global.KM_VERSION))),
+        setup ? h('p', { class: 'hint' }, '第一次使用：請建立系統管理員帳號。之後可以在「系統」新增同事的帳號與權限，或一鍵建立「虛擬範例」練習。') : null,
+        uid, setup ? name : null, pw,
+        h('label', { class: 'small' }, rem, ' 這台電腦記住我（下次打開不用再輸入密碼）'), err,
+        !setup ? h('p', { class: 'hint small' }, '想先試用？請管理員在「系統 → 虛擬範例」建立範例帳號（demo_user／demo123）。') : null);
+      const close = global.UI.dialog({ title: setup ? '建立系統管理員' : '登入', body, modal: true, width: '440px', buttons: [{ text: setup ? '建立並登入' : '登入', cls: 'primary', onclick: () => { go(); return false; } }] });
+      setTimeout(() => (setup || uid.value ? pw : uid).focus(), 60);
+    });
+  }
+
+  App.start = async function () {
+    document.title = '資料助秘共用鍵盤滑鼠螢幕工具';
+    if (!P.desktop) { $('#splashMsg').textContent = '線上版還在製作中，目前請使用 Windows 電腦版。'; return; }
+    const st = await waitReady();
+    if (!st) return;
+    P.state = st;
+    // 連線引擎不等登入：開機自動啟動、還沒登入時，自己的其他裝置也要能操作這台
+    global.Net.start().catch((e) => global.UI.toast(e.message, 'err'));
+    if (st.user && P.sid) P.user = st.user;
+    else {
+      let ok = false;
+      if (st.remember_user && !sessionStorage.getItem('km_noauto')) {
+        try { const r = await P.api('login_auto'); P.setSession(r.session); P.user = r.user; ok = true; } catch (e) { /* 改用輸入密碼 */ }
+      }
+      if (!ok) await loginDialog(st);
+    }
+    P.state = await P.get('state');
+    P.onLoggedOut = () => { global.UI.toast('登入已過期，請重新登入', 'err'); setTimeout(() => location.reload(), 1500); };
+    $('#splash').remove();
+    buildTabs();
+    global.Net.on((t, d) => { if (['peers', 'active', 'config', 'state'].includes(t)) badge(); if (t === 'toast') global.UI.toast(d, 'err'); });
+    badge();
+    const first = (location.hash.slice(1) || 'home').split('/')[0];
+    await App.go(App.pages[first] ? first : 'home');
+    window.addEventListener('hashchange', () => {
+      const n = (location.hash.slice(1) || 'home').split('/')[0];
+      if (n !== App.curName && App.pages[n]) App.go(n);
+    });
+    setTimeout(App.checkUpdate, 3000);
+    setTimeout(() => global.Guide && global.Guide.autoStart(), 1200);
+  };
+
+  /** 讓一個元素可以放檔案；ok()：目前收不收 */
+  App.dropTarget = function (el, ok, onFiles) {
+    let n = 0;
+    const has = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    el.addEventListener('dragenter', (e) => { if (!has(e)) return; e.preventDefault(); n++; if (ok()) el.classList.add('over'); });
+    el.addEventListener('dragover', (e) => { if (!has(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = ok() ? 'copy' : 'none'; });
+    el.addEventListener('dragleave', () => { n = Math.max(0, n - 1); if (!n) el.classList.remove('over'); });
+    el.addEventListener('drop', async (e) => {
+      if (!has(e)) return;
+      e.preventDefault(); n = 0; el.classList.remove('over');
+      if (!ok()) return;
+      try { onFiles(await global.Xfer.fromDrop(e.dataTransfer)); } catch (x) { global.UI.toast(x.message, 'err'); }
+    });
+  };
+  // 檔案放到視窗其他地方時，不要讓瀏覽器打開它
+  ['dragover', 'drop'].forEach((t) => addEventListener(t, (e) => e.preventDefault()));
+
+  function badge() {
+    const N = global.Net, el = $('#syncBadge');
+    if (!el || !N.cfg) return;
+    const n = N.list().filter((d) => d.online && !d.virtual).length;
+    el.querySelector('.dot').className = 'dot ' + (n ? 'ok' : N.cfg.group ? 'warn' : '');
+    el.querySelector('span').textContent = N.active ? '正在操作：' + N.nameOf(N.active) : n ? n + ' 台在線上' : N.cfg.group ? '等待裝置上線' : '未配對';
+  }
+
+  /** 版本更新：問程式核心（GitHub Releases） */
+  App.checkUpdate = async function (manual) {
+    try {
+      let info = null;
+      const r = await P.get('update_check');
+      if (!r.latest && r.info) info = { version: r.info.version, notes: r.info.notes, install: P.can('SYS', 2) && !!r.info.name, page: r.info.page };
+      else if (manual) global.UI.toast(r.note || '已經是最新版（' + r.current + '）', 'ok');
+      if (info) showUpdate(info);
+    } catch (e) { if (manual) global.UI.toast('無法檢查更新：' + e.message, 'err'); }
+  };
+  function showUpdate(info) {
+    const btns = [{ text: '稍後' }];
+    if (info.install) btns.push({ text: '下載並安裝', cls: 'primary', onclick: async () => {
+      global.UI.toast('下載中，完成後會自動關閉並安裝新版…', 'ok');
+      try { await P.api('update_install'); } catch (e) { global.UI.toast(e.message, 'err'); }
+    } });
+    else if (info.page) btns.push({ text: '前往下載', cls: 'primary', onclick: () => P.openUrl(info.page) });
+    global.UI.dialog({ title: '🎉 有新版本 ' + info.version, body: h('div', {}, h('p', {}, '目前版本 ' + global.KM_VERSION + '，可以更新到 ' + info.version + '。'), h('pre', { class: 'notes' }, (info.notes || '').slice(0, 1500))), buttons: btns });
+  }
+
+  global.App = App;
+})(window);

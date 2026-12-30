@@ -1,0 +1,6 @@
+pywebview==6.2.1
+PyMySQL==1.2.4
+cryptography==51.0.1
+certifi==2026.11.20
+pillow==13.0.0
+pyinstaller

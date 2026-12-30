@@ -1,0 +1,16 @@
+{
+  "name": "資料助秘共用鍵盤滑鼠螢幕工具",
+  "short_name": "共用鍵鼠",
+  "description": "多台電腦共用一組鍵盤滑鼠與螢幕，跨網段加密連線",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8fd",
+  "theme_color": "#1e5bb8",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
