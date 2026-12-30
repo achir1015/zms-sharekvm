@@ -4,6 +4,10 @@
 
 開發：吳玉柱 先生 與 Claude AI Opus 5.6
 
+**[下載 Windows 安裝檔](https://github.com/achir1015/zms-sharekvm/releases/latest)**
+
+![主控台：排列各台螢幕的位置](docs/images/home.png)
+
 ## 目前的版本
 
 | 平台 | 狀態 |
@@ -22,6 +26,16 @@
 - **練習場**：兩台虛擬電腦，不用第二台裝置就能學會。
 - **語音動態教學**：真人聲音，一步一步示範。
 - **版本更新**：程式內檢查並安裝新版。
+
+## 畫面
+
+畫面中的裝置與紀錄都是範例資料。
+
+| 配對裝置 | 剪貼簿與傳檔 |
+| --- | --- |
+| ![配對裝置](docs/images/devices.png) | ![剪貼簿與傳檔](docs/images/files.png) |
+| **練習場** | **語音動態教學** |
+| ![練習場的兩台虛擬電腦](docs/images/practice.png) | ![語音教學一步一步示範](docs/images/guide.png) |
 
 ## 安全
 
