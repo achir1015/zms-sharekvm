@@ -230,6 +230,8 @@ body[data-page=view] main { display: flex; flex-direction: column; padding: 10px
 .view-stage video { width: 100%; height: 100%; object-fit: contain; display: none; }
 .view-stage.live video { display: block; } .view-stage.simon video { display: none; } .view-pan .sim { flex: none; }
 body.kbd { --sab: 0px; }
+/* 手機橫放又叫出鍵盤：只剩一小條高度，留畫面和打字格就好 */
+body.low .view-stage { min-height: 0; } body.low.viewing :is(.view-bar, .kb-row) { display: none; } body.low .kb-bar { margin-top: 2px; padding: 3px; }
 body.app { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } body.app :is(input, textarea, .clip-text, .log) { -webkit-user-select: text; user-select: text; }
 body.viewing #toasts { top: calc(56px + var(--sat)); bottom: auto; right: 10px; max-width: calc(100vw - 20px); pointer-events: none; } .view-stage.live .view-empty { display: none; }
 .view-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #cbd5e1; } .view-empty .big { font-size: 52px; }

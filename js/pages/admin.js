@@ -29,7 +29,7 @@
           h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), P.mobileApp ? '　' + P.platformName() + ' App（資料只存在這台裝置）' : WEB ? '　線上版（資料只存在這個瀏覽器）' : P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
           h('p', {}, '開發：吳玉柱 先生 與 Claude AI Opus 5.6'),
           h('p', { class: 'muted small' }, '功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 等工具的概念，全部重新撰寫。裝置之間以 WebRTC 點對點加密連線，配對伺服器只負責牽線、看不到內容；本程式不記錄您按了哪些鍵，也不儲存剪貼簿內容。教學語音以 IndexTTS 依真人聲音樣本產生。'),
-          h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad 可以安裝 App：', h('a', { href: SITE + 'ios/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'ios/'); } }, SITE + 'ios/'), '。Android App 之後推出。'))),
+          h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad 可以安裝 App：', h('a', { href: SITE + 'ios/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'ios/'); } }, SITE + 'ios/'), '。Android 手機、平板：', h('a', { href: SITE + 'android/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'android/'); } }, SITE + 'android/')))),
         h('div', { class: 'acts' },
           h('button', { class: 'primary', onclick: () => global.App.checkUpdate(true) }, '🔄 檢查更新'),
           P.mobileApp ? null : WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
@@ -84,10 +84,10 @@
         row('剪貼簿', pick('clip', [['auto', '接收電腦複製的內容'], ['off', '不同步']])),
         row(P.macKb() ? '操作 Windows 時對調 Ctrl 與 ⌘' : '操作 Mac 時對調 Ctrl 與 ⌘', h('input', { type: 'checkbox', checked: m.mac_keys, onchange: (e) => this.save({ mac_keys: e.target.checked }) }), P.macKb() ? '開啟時：按 ⌘C，Windows 收到 Ctrl＋C' : '開啟時：按 Ctrl＋C，Mac 收到 ⌘C'));
       const here = P.mobileApp ? '這台裝置' : '這個瀏覽器';
-      if (P.mobileApp) this.card('App 功能', row('切回 App 時，自動送出剛複製的內容', h('input', { type: 'checkbox', checked: !!(await P.get('pref')).autoclip, onchange: async (e) => { await P.api('pref', { autoclip: e.target.checked }); UI.toast('已儲存', 'ok'); } }), '開啟後，在別的 App 複製的文字、圖片會送到所有在線上的電腦，包含複製的密碼'),
-        h('p', { class: 'hint small' }, '每次都跳出「允許貼上」？到「設定 → App → 共用鍵鼠螢幕 → 從其他 App 貼上」選「允許」。'));
+      if (P.mobileApp) this.card('App 功能', row('切回 App 時，自動送出剛複製的內容', h('input', { type: 'checkbox', checked: !!(await P.get('pref')).autoclip, onchange: async (e) => { await P.api('pref', { autoclip: e.target.checked }); UI.toast('已儲存', 'ok'); } }), '開啟後，在別的 App 複製的文字、圖片會送到所有在線上的電腦，包含複製的密碼' + (P.android ? '（密碼管理 App 標記為敏感的除外）' : '')),
+        P.android ? null : h('p', { class: 'hint small' }, '每次都跳出「允許貼上」？到「設定 → App → 共用鍵鼠螢幕 → 從其他 App 貼上」選「允許」。'));
       this.card('清除' + here + '的資料', h('p', { class: 'hint' }, (P.mobileApp ? '裝置要給別人使用時，請清除。' : '在別人或公用的電腦上用完，請清除。') + '清除後' + here + '不能再連到您的電腦，要重新配對。'),
-        h('div', { class: 'acts' }, h('button', { class: 'danger', id: 'webWipe', onclick: async () => { if (await UI.confirm(P.mobileApp ? '會移除配對、設定與紀錄，不能復原。收到的檔案會留在「檔案」App。' : '會移除配對、設定、紀錄，以及還沒儲存的檔案，不能復原。', '清除', '清除' + here + '的資料？')) { await P.api('wipe'); location.replace(location.pathname); } } }, '🧹 清除資料')));
+        h('div', { class: 'acts' }, h('button', { class: 'danger', id: 'webWipe', onclick: async () => { if (await UI.confirm(P.mobileApp ? '會移除配對、設定與紀錄，不能復原。收到的檔案會留在' + (P.android ? '「下載」資料夾。' : '「檔案」App。') : '會移除配對、設定、紀錄，以及還沒儲存的檔案，不能復原。', '清除', '清除' + here + '的資料？')) { await P.api('wipe'); location.replace(location.pathname); } } }, '🧹 清除資料')));
     },
 
     async net() {

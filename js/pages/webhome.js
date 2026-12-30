@@ -16,7 +16,7 @@
         h('div', { class: 'acts' }, h('button', { class: c.done ? '' : 'primary', onclick: () => W.takeClip().then(() => UI.toast('已複製，可以貼上了', 'ok'), err) }, c.done ? '✅ 已在剪貼簿（再複製一次）' : '📋 複製到這台'),
           c.kind === 'image' ? h('button', { onclick: () => W.download(c.blob, '剪貼簿圖片.png') }, '💾 存成圖片') : null)));
     }
-    if (W.files.length) box.append(h('div', { class: 'card', id: 'webFiles' }, h('h2', {}, '📁 收到的檔案'), h('p', { class: 'hint small' }, P.mobileApp ? '已經存在這台裝置，打開「檔案」App →「我的 ' + P.platformName() + '」→「共用鍵鼠螢幕」也找得到。' : '關掉或重新整理網頁後就會消失，請先儲存。'),
+    if (W.files.length) box.append(h('div', { class: 'card', id: 'webFiles' }, h('h2', {}, '📁 收到的檔案'), h('p', { class: 'hint small' }, P.mobileApp ? '已經存在這台裝置，在' + P.savedAt + '也找得到。' : '關掉或重新整理網頁後就會消失，請先儲存。'),
       W.files.slice(0, 30).map((r) => h('div', { class: 'job' + (r.saved ? ' ok' : '') }, h('span', {}, r.saved ? '✅' : '📄'), h('div', { class: 'grow' }, h('b', {}, r.name), h('small', { class: 'muted' }, '　來自 ' + r.peer + '　' + F.size(r.size))),
         W.open ? h('button', { class: 'small', onclick: () => W.open(r.id).catch(err) }, '打開') : null, W.open ? h('button', { class: 'small', onclick: () => W.save(r.id).catch(err) }, '分享') : h('button', { class: r.saved ? 'small' : 'small primary', onclick: () => W.save(r.id).catch(err) }, r.saved ? '再存一次' : '💾 儲存'), h('button', { class: 'small', title: W.open ? '從這台裝置刪除' : '從清單清除', onclick: () => W.drop(r.id) }, W.open ? '🗑' : '✕')))));
   };

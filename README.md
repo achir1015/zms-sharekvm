@@ -4,7 +4,7 @@
 
 開發：吳玉柱 先生 與 Claude AI Opus 5.6
 
-**[下載 Windows／macOS 安裝檔](https://github.com/achir1015/zms-sharekvm/releases/latest)**　｜　**[打開線上版](https://achir1015.github.io/zms-sharekvm/)**（手機、平板、電腦的瀏覽器都能用，不用安裝）　｜　**[安裝 iPhone／iPad App](https://achir1015.github.io/zms-sharekvm/ios/)**
+**[下載 Windows／macOS 安裝檔](https://github.com/achir1015/zms-sharekvm/releases/latest)**　｜　**[打開線上版](https://achir1015.github.io/zms-sharekvm/)**（手機、平板、電腦的瀏覽器都能用，不用安裝）　｜　**[安裝 iPhone／iPad App](https://achir1015.github.io/zms-sharekvm/ios/)**　｜　**[安裝 Android App](https://achir1015.github.io/zms-sharekvm/android/)**
 
 ![主控台：排列各台螢幕的位置](docs/images/home.png)
 
@@ -16,7 +16,7 @@
 | macOS 13 以上 | v0.9.1（Intel 版；Apple 晶片經 Rosetta 執行，尚未實機測試） |
 | 線上版 | v0.9.1，看電腦畫面並操作、剪貼簿、傳檔；手機可加到主畫面 |
 | iPhone、iPad App（iOS 17 以上） | v0.9.1，用 Safari 線上安裝，限開發者登記過的裝置 |
-| Android App | 之後推出，目前可先用線上版 |
+| Android App（Android 8 以上） | v0.9.1，下載 APK 安裝，不用先登記 |
 
 ## 功能
 
@@ -47,13 +47,14 @@
 https://github.com/user-attachments/assets/c6008665-2a65-470f-885b-610fd61e56f9
 
 
-## iPhone、iPad App
+## 手機、平板 App（iPhone、iPad、Android）
 
 畫面和線上版相同，另外多了：
 
 - 電腦複製的內容直接放進手機剪貼簿；按「貼上」就把手機複製的內容貼到電腦。
 - 在照片、檔案等 App 按「分享」，選「共用鍵鼠螢幕」，直接傳到電腦。
-- 電腦傳來的檔案存在「檔案」App，關掉也還在。
+- 電腦傳來的檔案直接存在手機，關掉也還在：iPhone、iPad 在「檔案」App，Android 在「下載」的「共用鍵鼠螢幕」資料夾。
+- Android 還可以分享文字，直接放進電腦的剪貼簿；返回鍵可以關閉對話框、離開全螢幕。
 - 切到別的 App 再回來，幾秒內自動接回畫面；操作時螢幕不變暗。
 - iPad 外接鍵盤：按 ⌘C，Windows 收到 Ctrl＋C。
 
@@ -98,6 +99,8 @@ python -m venv .venv
 ```
 
 iPhone／iPad：在 Mac 執行 `bash apps/ios/sync.sh`，再用 Xcode 開啟；打包 .ipa 用 `apps/ios/build-ipa.sh`。
+
+Android：`python apps/android/build.py`（不用 Gradle；JDK 17 與 Android SDK 的位置寫在 `apps/android/local.properties`），產生 `dist-android/ZMSShareKVM-android.apk`。
 
 macOS：`bash tools/mac_in_terminal.sh`（打包、簽章、公證），輸入測試 `tools/test_input_mac.py`。
 

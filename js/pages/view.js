@@ -166,12 +166,12 @@
         try { await this.sendThenPaste(await global.Web.fromPaste(e.clipboardData)); } catch (x) { UI.toast(x.message, 'err'); }
       };
       const vv = global.visualViewport;
-      const size = () => { if (P.touch && vv) { document.body.classList.toggle('kbd', vv.height < innerHeight - 120); document.body.style.height = vv.height + 'px'; scrollTo(0, 0); this.box.style.setProperty('--vh', vv.height + 'px'); } this.fitSim(); this.tch.draw(); };      // 螢幕鍵盤跳出來時，把按鍵列頂上去
+      const size = () => { if (P.touch && vv) { document.body.classList.toggle('kbd', vv.height < innerHeight - 120); document.body.classList.toggle('low', vv.height < 260); document.body.style.height = vv.height + 'px'; scrollTo(0, 0); this.box.style.setProperty('--vh', vv.height + 'px'); } this.fitSim(); this.tch.draw(); };      // 螢幕鍵盤跳出來時，把按鍵列頂上去
       const ro = new ResizeObserver(() => { this.fitSim(); this.tch.draw(); });
       const vis = () => { if (!document.hidden && this.live()) this.awake(true); };
       ro.observe(this.stage); document.addEventListener('paste', paste); document.addEventListener('visibilitychange', vis); if (vv) vv.addEventListener('resize', size);
       size();
-      this.unbind = () => { ro.disconnect(); document.removeEventListener('paste', paste); document.removeEventListener('visibilitychange', vis); if (vv) vv.removeEventListener('resize', size); document.body.style.height = ''; document.body.classList.remove('kbd'); this.unbind = null; };
+      this.unbind = () => { ro.disconnect(); document.removeEventListener('paste', paste); document.removeEventListener('visibilitychange', vis); if (vv) vv.removeEventListener('resize', size); document.body.style.height = ''; document.body.classList.remove('kbd', 'low'); this.unbind = null; };
     },
   };
   global.App.register('view', Page);

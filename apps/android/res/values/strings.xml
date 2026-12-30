@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#17408F</color>
+    <color name="icon_bg">#1C6CCB</color>
+    <string name="app_name">共用鍵鼠螢幕</string>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1E5BB8</item>
+        <item name="android:colorPrimaryDark">#17408F</item>
+        <item name="android:colorAccent">#F2B705</item>
+        <item name="android:statusBarColor">#17408F</item>
+        <item name="android:navigationBarColor">#17408F</item>
+        <item name="android:windowBackground">@color/brand</item>
+    </style>
+</resources>

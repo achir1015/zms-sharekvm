@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安裝資料助秘共用鍵盤滑鼠螢幕工具（Android）</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --bg: #1d2530; --card: rgba(255,255,255,.10); --fg: #ffffff; --dim: #cfe0f5; --gold: #FFD24A; --red: #f2b705; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: linear-gradient(160deg, #17408f, #1e5bb8 45%, #0ea5a4 85%); color: var(--fg); font: 17px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; min-height: 100vh; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 56px; text-align: center; }
+  .head { display: flex; align-items: center; justify-content: center; gap: 16px; text-align: left; }
+  img.icon { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  h1 { margin: 0; font-size: 22px; }
+  .ver { color: var(--gold); margin: 0; }
+  .install { margin-top: 22px; }
+  a.btn { display: block; padding: 22px 16px; border-radius: 14px; background: var(--red); color: #17408f; font-size: 24px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 0 #b88a00; }
+  a.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #b88a00; }
+  a.sub { display: inline-block; margin-top: 14px; color: var(--dim); }
+  .card { margin-top: 30px; padding: 18px 20px; background: var(--card); border-radius: 14px; text-align: left; }
+  .card h2 { margin: 0 0 8px; font-size: 18px; color: var(--gold); }
+  ol { margin: 0; padding-left: 1.3em; }
+  li { margin: 6px 0; }
+  .pc { display: none; margin-top: 22px; padding: 18px; border-radius: 14px; background: rgba(0,0,0,.25); }
+  .pc img { width: 220px; height: 220px; background: #fff; border-radius: 10px; margin-top: 10px; }
+  html.is-pc .pc { display: block; }
+  html.is-ios a.sub { display: none; }
+  footer { margin-top: 34px; color: var(--dim); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <img class="icon" src="icon-512.png" alt="資料助秘共用鍵盤滑鼠螢幕工具圖示">
+    <div><h1>資料助秘共用鍵盤滑鼠螢幕工具</h1><p class="ver" id="ver">Android 版</p></div>
+  </div>
+  <div class="pc">這一頁要在 <b>Android 手機或平板</b> 打開。<br>用手機的相機掃這個 QR Code：<br><img src="qr.png" alt="安裝頁 QR Code"></div>
+  <div class="install"><a class="btn" href="https://github.com/achir1015/zms-sharekvm/releases/latest/download/ZMSShareKVM-android.apk">下載並安裝</a></div>
+  <div class="card">
+    <h2>安裝步驟</h2>
+    <ol>
+      <li>按上面黃色的「下載並安裝」。瀏覽器若提醒「這類檔案可能有害」，按「仍要下載」。這是從網站下載 App 都會出現的提醒。</li>
+      <li>下載完按「開啟」。第一次會要求允許瀏覽器「安裝不明應用程式」，打開開關，再按返回，然後按「安裝」。</li>
+      <li>三星手機若顯示被「自動封鎖程式」擋住：到「設定 → 安全性與隱私權 → 自動封鎖程式」先關掉，裝好後再打開。</li>
+      <li>打開「共用鍵鼠螢幕」，到「配對裝置」輸入電腦上的 10 個數字，再到電腦按「允許」。電腦要先安裝 <a href="https://github.com/achir1015/zms-sharekvm/releases/latest" style="color:var(--gold)">Windows 或 Mac 版</a>。</li>
+      <li>有新版本時，到「系統 → 關於與更新」按「檢查更新」，會回到這一頁。直接安裝新版就好，不要先移除，配對與設定都會保留。</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>可以做什麼</h2>
+    <ul style="margin:0;padding-left:1.3em"><li>用手指看電腦畫面並直接操作，用平常的輸入法打字</li><li>和電腦共用剪貼簿：電腦複製，手機直接貼上</li><li>在相簿、檔案等 App 按「分享」，把檔案傳到電腦，或把文字放進電腦的剪貼簿</li><li>電腦傳來的檔案存在「下載」的「共用鍵鼠螢幕」資料夾</li></ul>
+  </div>
+  <div class="card">
+    <h2>可以安裝的裝置</h2>
+    <p style="margin:0">Android 8 以上的手機、平板都可以安裝，不用先登記。Android 8～10 收到的檔案存在 App 裡，要用「分享」存到別處。</p>
+  </div>
+  <footer>開發：吳玉柱 先生 與 Claude AI Opus 5.6　｜　<a href="../" style="color:var(--dim)">開啟線上版</a></footer>
+</main>
+<script>
+  // 電腦開啟時多顯示 QR Code 讓手機掃
+  document.documentElement.className = /Android/.test(navigator.userAgent) ? 'is-android' : 'is-pc';
+  fetch('version.json').then(function (r) { return r.json(); }).then(function (v) { document.getElementById('ver').textContent = 'Android 版 v' + v.version; }).catch(function () {});
+</script>
+</body>
+</html>
