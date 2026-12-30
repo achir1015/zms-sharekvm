@@ -18,7 +18,7 @@ import objc
 import Quartz as Q
 from AppKit import (NSApplication, NSBezierPath, NSColor, NSEvent, NSFont, NSFontAttributeName, NSForegroundColorAttributeName,
                     NSMutableParagraphStyle, NSPanel, NSTextAlignmentCenter, NSParagraphStyleAttributeName, NSPasteboard, NSView)
-from Foundation import NSURL, NSMakeRect, NSObject, NSString, NSTimer
+from Foundation import CFPreferencesAppSynchronize, CFPreferencesCopyAppValue, NSURL, NSMakeRect, NSObject, NSString, NSTimer
 from PyObjCTools import AppHelper
 
 from . import keys
@@ -34,6 +34,12 @@ _IOKIT = ctypes.CDLL("/System/Library/Frameworks/IOKit.framework/IOKit")
 _CF = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
 _CF.CFStringCreateWithCString.restype = ctypes.c_void_p
 _CF.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+_CF.CFStringGetCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_uint32]
+_CF.CFStringGetCString.restype = ctypes.c_bool
+_CF.CFRelease.argtypes = [ctypes.c_void_p]
+_CARBON.TISCopyCurrentKeyboardInputSource.restype = ctypes.c_void_p
+_CARBON.TISGetInputSourceProperty.restype = ctypes.c_void_p
+_CARBON.TISGetInputSourceProperty.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 _AS.AXIsProcessTrusted.restype = ctypes.c_bool
 _CARBON.IsSecureEventInputEnabled.restype = ctypes.c_bool
 
@@ -63,6 +69,41 @@ def list_screens():
                         px=round(px, 2), id=int(d), name="內建螢幕" if Q.CGDisplayIsBuiltin(d) else "外接螢幕"))
     out.sort(key=lambda s: (not s["primary"], s["x"], s["y"]))
     return out or [dict(x=0, y=0, w=1440, h=900, primary=True, scale=1.0, px=1, id=0, name="")]
+
+
+def _pref(key, app):
+    CFPreferencesAppSynchronize(app)                             # 使用者可能剛在系統設定改過
+    return CFPreferencesCopyAppValue(key, app)
+
+
+def roman_caps():
+    """系統設定「使用大寫鎖定鍵來切換 ABC 輸入方式」有沒有打開。"""
+    return bool(_pref("TISRomanSwitchState", "NSGlobalDomain"))
+
+
+SOURCE = {"id": ""}                 # 目前的輸入方式（只能在主執行緒讀，由 tick 更新）
+
+
+def read_source():
+    s = _CARBON.TISCopyCurrentKeyboardInputSource()
+    if s:
+        p = _CARBON.TISGetInputSourceProperty(s, ctypes.c_void_p.in_dll(_CARBON, "kTISPropertyInputSourceID"))
+        b = ctypes.create_string_buffer(200)
+        if p and _CF.CFStringGetCString(p, b, 200, 0x08000100):
+            SOURCE["id"] = b.value.decode()
+        _CF.CFRelease(s)
+
+
+def ime_hotkey():
+    """「選擇上一個輸入方式」目前設定的快速鍵（代號 60）；關掉就用「下一個」（61）；都沒有設定時是系統預設的 ⌃空白鍵。"""
+    d = _pref("AppleSymbolicHotKeys", "com.apple.symbolichotkeys") or {}
+    for k in ("60", "61"):
+        o = d.get(k)
+        if o and o.get("enabled"):
+            p = (o.get("value") or {}).get("parameters") or []
+            if len(p) == 3:
+                return int(p[1]), int(p[2]) & 0x1E0000
+    return 49, 0x40000
 
 
 def screen_locked():
@@ -117,6 +158,7 @@ class Injector:
         self.click = (None, 0.0, 0, 0, 0)                        # 按鈕、時間、x、y、連按次數
         self.rest = [0.0, 0.0]
         self.woke = 0.0
+        self.ime_t = 0.0
         self.aid = ctypes.c_uint32(0)
 
     def set_screens(self, screens):
@@ -189,7 +231,10 @@ class Injector:
             return
         if code == "CapsLock":
             if down and not again:
-                self._caps()
+                if roman_caps():
+                    self._ime()
+                else:
+                    self._caps()
             return
         e = Q.CGEventCreateKeyboardEvent(self.src, vk, bool(down))
         own = Q.CGEventGetFlags(e) & (0x800000 | 0x200000)       # 方向鍵、數字鍵盤自帶的旗標要留著
@@ -197,6 +242,32 @@ class Injector:
             Q.CGEventSetIntegerValueField(e, Q.kCGKeyboardEventAutorepeat, 1)
         caps = Q.CGEventSourceFlagsState(Q.kCGEventSourceStateHIDSystemState) & 0x10000
         self._post(e, self._flags() | own | caps | 0x100)
+
+    def _ime(self, retry=True):
+        """切換中英文：送出這台 Mac 自己的「選擇上一個輸入方式」快速鍵。直接呼叫系統的選擇函式，中文輸入法常常只換了圖示、沒有真的生效。
+        每個按鍵要隔一下，太快系統會漏掉（實測沒有間隔時隔次失敗）；送出後再確認一次，沒換成功就補按。"""
+        vk, flags = ime_hotkey()
+        mods = [(a, f) for a, f in ((59, 0x40000), (58, 0x80000), (56, 0x20000), (55, 0x100000)) if flags & f]
+        seq, f = [], 0
+        for a, m in mods:
+            f |= m
+            seq.append((a, True, f))
+        seq += [(vk, True, f), (vk, False, f)]
+        for a, m in reversed(mods):
+            f &= ~m
+            seq.append((a, False, f))
+        old, now = SOURCE["id"], time.monotonic()
+        quick, self.ime_t = now - self.ime_t < 0.8, now          # 連續切換時讀到的狀態可能還沒更新，不做補按
+        for a, down, fl in seq:
+            self._post(Q.CGEventCreateKeyboardEvent(self.src, a, down), fl | 0x100)
+            time.sleep(0.015)
+
+        def check():
+            if self.ime_t == now and SOURCE["id"] == old and not any(self.held.values()):
+                with self.lock, objc.autorelease_pool():
+                    self._ime(False)
+        if retry and old and not quick:
+            threading.Timer(0.6, check).start()
 
     def _caps(self):
         try:
@@ -264,6 +335,8 @@ class Injector:
                         continue
                     (held.add if e[2] else held.discard)(c)
                     self._key(c, bool(e[2]), again)
+                elif k == "ime":                                 # 別台按了 Windows 習慣的中英文切換鍵（由 net.js 判斷）
+                    self._ime()
                 elif k == "t":
                     self._text(str(e[1]))
                 elif k in ("leave", "r"):
@@ -678,6 +751,7 @@ class InputDaemon:
     def tick(self):
         now = time.monotonic()
         self.ov.tick()
+        read_source()
         if self.tipq:
             self.tip(self.tipq)
             self.tipq = ""

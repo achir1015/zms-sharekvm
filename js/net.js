@@ -40,8 +40,36 @@
   });
 
   /** Mac 與 Windows 之間對調 Ctrl 和 ⌘：複製貼上這些習慣才會一致（⌘C ↔ Ctrl＋C）。只在 Mac 這一端轉換，另一端不用設定。 */
+  // 線上版（瀏覽器）操作電腦時，由瀏覽器這一端轉換：Mac 鍵盤 → Windows、一般鍵盤 → Mac。
   const SWAP = { ControlLeft: 'MetaLeft', MetaLeft: 'ControlLeft', ControlRight: 'MetaRight', MetaRight: 'ControlRight' };
-  N.swap = (plat, evs) => (P.isMac() && plat === 'Windows' && N.cfg.machine.mac_keys ? evs.map((e) => (e[0] === 'k' && SWAP[e[1]] ? ['k', SWAP[e[1]], e[2]] : e)) : evs);
+  N.swap = (plat, evs) => (N.cfg.machine.mac_keys && (P.desktop ? P.isMac() && plat === 'Windows' : plat === (P.macKb() ? 'Windows' : 'Mac')) ? evs.map((e) => (e[0] === 'k' && SWAP[e[1]] ? ['k', SWAP[e[1]], e[2]] : e)) : evs);
+
+  /** Windows 習慣的中英文切換鍵 → Mac 的「切換輸入方式」：單獨按一下 Shift、或 Ctrl＋空白鍵。
+   *  等按鍵都放開後才切換，免得和還按著的鍵混在一起。L.im：{ down 按著的鍵, tap 單獨按下的 Shift, at, go 要切換 } */
+  N.imeKeys = function (L, evs) {
+    if (!P.isMac() || !N.cfg.machine.mac_keys || ((L.info && L.info.kb) || L.platform) !== 'Windows') return evs;
+    const S = L.im || (L.im = { down: new Set(), tap: '', at: 0, go: false }), out = [];
+    for (const e of evs) {
+      if (e[0] === 'leave' || e[0] === 'r' || e[0] === 'enter') { S.down.clear(); S.tap = ''; S.go = false; }
+      if (e[0] === 'b' || e[0] === 'w' || e[0] === 't') S.tap = '';
+      if (e[0] !== 'k') { out.push(e); continue; }
+      const c = e[1], shift = /^Shift/.test(c);
+      if (e[2]) {
+        if (c === 'Space' && !S.go && S.down.size === 1 && /^Control/.test([...S.down][0])) { S.go = true; S.tap = ''; continue; }
+        if (c === 'Space' && S.go) continue;                                // 按住不放的重複
+        if (!S.down.has(c)) S.tap = shift && !S.down.size ? c : '';
+        if (S.tap && !S.down.has(c)) S.at = Date.now();
+        S.down.add(c); out.push(e);
+      } else {
+        if (c === 'Space' && !S.down.has(c)) { if (S.go && !S.down.size) { S.go = false; out.push(['ime']); } continue; }
+        S.down.delete(c); out.push(e);
+        if (S.tap === c && Date.now() - S.at < 500) out.push(['ime']);
+        if (shift) S.tap = '';
+        if (S.go && !S.down.size) { S.go = false; out.push(['ime']); }
+      }
+    }
+    return out;
+  };
 
   // ================================================================ 與一台裝置的連線
   class Link {
@@ -72,7 +100,7 @@
     send(o) { if (this.ctl.readyState === 'open') { this.ctl.send(JSON.stringify(o)); return true; } return false; }
     hi() {
       const m = N.cfg.machine, d = N.dev(this.id) || {};
-      this.send({ t: 'hi', name: m.name, platform: P.platformName(), screens: N.screens, ver: global.KM_VERSION,
+      this.send({ t: 'hi', name: m.name, platform: P.platformName(), kb: P.kb(), screens: N.screens, ver: global.KM_VERSION,
         can: { control: !!(m.allow_control && d.allow_control !== 0 && N.cfg.native), view: !!(m.allow_view && d.allow_view !== 0 && !(N.cfg.perm && !N.cfg.perm.screen)), clip: m.clip !== 'off' && d.allow_clip !== 0, file: d.allow_file !== 0 } });
     }
     /** 送出輸入事件：純移動走不重送的通道；其他走可靠通道並附上目前位置，點下去的地方才會準 */
@@ -135,7 +163,7 @@
   };
   function onInput(L, e) {
     if (!N.allowed(L, 'control')) { if (Date.now() - (L.denied || 0) > 3000) { L.denied = Date.now(); L.send({ t: 'deny', what: 'control' }); } return; }
-    P.wsSend({ t: 'inject', src: L.id, e: N.swap(L.platform, e) });
+    P.wsSend({ t: 'inject', src: L.id, e: N.swap(L.platform, N.imeKeys(L, e)) });
     const end = e.some((x) => x[0] === 'leave');
     const by = end ? '' : L.id;
     if (N.controlledBy !== by) { N.controlledBy = by; emit('controlled'); }
@@ -170,7 +198,7 @@
     setState('connecting');
     me = new Broker(bid, (m) => onSignal(m, me), (s) => {
       if (my !== epoch) return;
-      if (s === 'open') { setState('on'); N.discover(); } else if (s === 'close') setState(N.links.size ? 'on' : 'connecting', '配對伺服器連不上，會自動重試（IP 直連仍可使用）');
+      if (s === 'open') { setState('on'); N.discover(); } else if (s === 'close') setState(N.links.size ? 'on' : 'connecting', P.desktop ? '配對伺服器連不上，會自動重試（IP 直連仍可使用）' : '連不到配對伺服器，請檢查網路，會自動重試');
     });
     hubB = new Broker(G.hub, (m) => onSignal(m, me), (s) => { if (my === epoch && s === 'open') N.discover(); });
   }
@@ -251,7 +279,7 @@
 
   // ================================================================ 裝置清單、排列、切換
   N.dev = (id) => (N.cfg ? N.cfg.devices.find((d) => d.device_id === id) : null) || null;
-  N.nameOf = (id) => { if (!id) return '這台電腦'; const s = N.sims.get(id), d = N.dev(id), L = N.links.get(id); return s ? s.name : (d && (d.alias || d.name)) || (L && L.name) || '裝置'; };
+  N.nameOf = (id) => { if (!id) return P.desktop ? '這台電腦' : '這台裝置'; const s = N.sims.get(id), d = N.dev(id), L = N.links.get(id); return s ? s.name : (d && (d.alias || d.name)) || (L && L.name) || '裝置'; };
   /** 全部裝置（含虛擬練習機）：畫面與排列都用這份 */
   N.list = () => {
     const out = (N.cfg ? N.cfg.devices : []).map((d) => {
@@ -297,6 +325,7 @@
       case 'error': N.log(ev.text, 'err'); emit('toast', ev.text); break;
       case 'lan': onLan(ev); break;
       case 'config': N.reload().catch((e) => console.warn(e)); break;
+      case 'clip_in': case 'files_in': emit(ev.t); break;                  // 線上版：收到剪貼簿、檔案
       case 'down': N.log('輸入小程序重新啟動中', 'err'); setActive('', 'down'); break;
       default: break;
     }
@@ -337,5 +366,9 @@
   N.start = async function () { P.wsStart(); await N.reload(); };
   N.stop = () => { epoch++; [me, hubB].forEach((b) => b && b.close()); [...N.links.values()].forEach((L) => L.close('已關閉')); };
   addEventListener('pagehide', N.stop);
+  if (!P.desktop) {
+    addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });          // 手機按上一頁回來：連線已關掉，重新載入
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) N.discover(); });
+  }
   global.Net = N;
 })(window);

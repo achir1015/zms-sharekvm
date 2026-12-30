@@ -32,8 +32,8 @@
   /** 傳檔案給一台裝置 */
   X.send = (id, files, opts) => start(id, 'file', files, opts || {});
   X.sendClip = async (id, c) => {
-    if (c.kind === 'file') return start(id, 'file', c.files.map(X.hostFile), { clip: true });
-    const b = c.kind === 'text' ? new Blob([c.text]) : await fetch(P.url('/clip-image', { i: c.id })).then((r) => r.blob());
+    if (c.kind === 'file') return start(id, 'file', c.files.map((f) => (f.read ? f : X.hostFile(f))), { clip: true });
+    const b = c.kind === 'text' ? new Blob([c.text]) : c.blob ? c.blob : await fetch(P.url('/clip-image', { i: c.id })).then((r) => r.blob());
     return start(id, c.kind, [X.blobFile(b, c.kind === 'text' ? '文字' : '圖片')], { clip: true });
   };
 
@@ -136,8 +136,7 @@
     I.buf = []; I.bufN = 0;
     I.chain = I.chain.then(async () => {
       if (I.stop) return;
-      const r = await fetch(P.url('/recv', { rid: I.rid, i, off }), { method: 'POST', body }).then((x) => x.json());
-      if (!r.ok) throw new Error(r.error);
+      await P.putChunk(I.rid, i, off, body);
       progress(I, I.acked + n);
     }).catch((e) => { if (!I.stop) { I.L.send({ t: 'fe', id: I.J.id, ok: false, err: e.message }); dropIn(I, 'fail', e.message); } });
   }
@@ -148,7 +147,7 @@
     try {
       if (I.mem) {
         const b = new Blob(I.mem);
-        if (I.J.kind === 'text') { const text = await b.text(); N().clipSeen('text', { text }); await P.api('m_clip_text', { text }); } else { N().clipSeen('image', { size: b.size }); const r = await fetch(P.url('/clip-image'), { method: 'POST', body: b }).then((x) => x.json()); if (!r.ok) throw new Error(r.error); }
+        if (I.J.kind === 'text') { const text = await b.text(); I.L.clipText = text.replace(/\r\n/g, '\n'); N().clipSeen('text', { text }); await P.api('m_clip_text', { text }); } else { N().clipSeen('image', { size: b.size }); await P.putClipImage(b); }
         P.api('m_transfer', { dir: 'in', peer: I.J.peer, kind: I.J.kind, size: I.J.total }).catch(() => 0);
       } else { if (I.clip) N().clipSeen('file', { files: I.files }); const r = await P.api('m_recv_end', { rid: I.rid }); I.J.paths = r.paths; I.J.name = r.name; }
       inn.delete(I.J.key); I.stop = true;

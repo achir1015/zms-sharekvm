@@ -3,14 +3,14 @@
   'use strict';
   const { h } = global.UI;
   const P = global.Platform;
-  const UI = global.UI;
+  const UI = global.UI, WEB = !P.desktop, SITE = 'https://achir1015.github.io/zms-sharekvm/';
 
   const Page = {
     async render(main, arg) {
       this.main = main;
-      const tabs = [['about', '關於與更新'], ['machine', '這台電腦'], ['net', '連線']];
-      if (P.can('SYS', 2)) tabs.push(['demo', '虛擬範例']);
-      if (P.can('SYS', 1)) tabs.push(['users', '使用者與權限'], ['company', '公司與備份'], ['audit', '操作紀錄']);
+      const tabs = WEB ? [['about', '關於與更新'], ['web', '這台裝置'], ['net', '連線']] : [['about', '關於與更新'], ['machine', '這台電腦'], ['net', '連線']];
+      if (!WEB && P.can('SYS', 2)) tabs.push(['demo', '虛擬範例']);
+      if (!WEB && P.can('SYS', 1)) tabs.push(['users', '使用者與權限'], ['company', '公司與備份'], ['audit', '操作紀錄']);
       this.bar = h('div', { class: 'subtabs' }, tabs.map(([k, t]) => h('button', { 'data-s': k, onclick: () => this.show(k) }, t)));
       this.body = h('div');
       main.append(this.bar, this.body);
@@ -26,15 +26,17 @@
     about() {
       this.card('資料助秘共用鍵盤滑鼠螢幕工具',
         h('div', { class: 'about' }, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', {},
-          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
+          h('p', {}, '版本 ', h('b', {}, global.KM_VERSION), WEB ? '　線上版（資料只存在這個瀏覽器）' : P.isMac() ? '　Mac 版（內建 MariaDB 資料庫）' : '　Windows 11 電腦版（內建 MariaDB 資料庫）'),
           h('p', {}, '開發：吳玉柱 先生 與 Claude AI Opus 5.6'),
           h('p', { class: 'muted small' }, '功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 等工具的概念，全部重新撰寫。裝置之間以 WebRTC 點對點加密連線，配對伺服器只負責牽線、看不到內容；本程式不記錄您按了哪些鍵，也不儲存剪貼簿內容。教學語音以 IndexTTS 依真人聲音樣本產生。'),
-          h('p', { class: 'muted small' }, '線上版、iPhone、iPad、Android 版會陸續推出。'))),
+          h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad、Android 的 App 會陸續推出。'))),
         h('div', { class: 'acts' },
           h('button', { class: 'primary', onclick: () => global.App.checkUpdate(true) }, '🔄 檢查更新'),
-          h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
+          WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
           h('button', { onclick: () => global.Guide.menu() }, '🔊 播放語音教學')));
       this.card('做不到的事', h('ul', {},
+        WEB ? h('li', {}, '瀏覽器不能接管整台電腦的滑鼠鍵盤，也不能被別台操作。推到螢幕邊緣就切換，要用 Windows 或 Mac 電腦版。') : null,
+        WEB ? h('li', {}, '網頁要開著才連得上；手機鎖定螢幕或切到別的 App 一陣子，連線會暫停，回來會自動重連。') : null,
         P.isMac() ? h('li', {}, 'Mac 的登入與鎖定畫面，系統不允許任何程式從遠端操作；正在輸入密碼時，這台 Mac 的鍵盤也暫時不能拿去操作別台。') : null,
         h('li', {}, 'Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作，請到那台按。'),
         h('li', {}, '以系統管理員身分執行的視窗，要在被操作的那台把本程式也用系統管理員身分重新啟動（系統 → 這台電腦）。'),
@@ -70,14 +72,29 @@
         row('收到的檔案放在', h('div', { class: 'row-flex' }, h('small', {}, r.recv_dir), h('button', { class: 'small', disabled: !can('XFER'), onclick: async () => { try { const p = await P.pickFolder(r.recv_dir); if (p) { await this.save({ recv_dir: p }); this.show('machine'); } } catch (e) { UI.toast(e.message, 'err'); } } }, '變更'))));
     },
 
+
+    /** 線上版：這台裝置（瀏覽器）的設定 */
+    async web() {
+      const m = (await P.get('machine')).machine;
+      const row = (t, el, hint) => h('label', { class: 'set' }, h('span', {}, t, hint ? h('small', {}, hint) : null), el);
+      const pick = (k, xs) => h('select', { onchange: (e) => this.save({ [k]: e.target.value }) }, xs.map(([v, t]) => h('option', { value: v, selected: m[k] === v }, t)));
+      this.card(P.touch ? '這支手機或平板' : '這個瀏覽器', row('裝置名稱', h('input', { value: m.name, maxlength: 40, onchange: (e) => this.save({ name: e.target.value.trim() }) }), '其他裝置會看到這個名稱'),
+        row('看畫面的畫質', pick('quality', [['auto', '自動'], ['sharp', '清晰（看文字）'], ['smooth', '順暢（看影片）'], ['save', '省流量（行動網路）']])),
+        P.touch ? row('手指操作方式', pick('touch', [['direct', '直接點'], ['pad', '像觸控板一樣移動游標']])) : null,
+        row('剪貼簿', pick('clip', [['auto', '接收電腦複製的內容'], ['off', '不同步']])),
+        row(P.macKb() ? '操作 Windows 時對調 Ctrl 與 ⌘' : '操作 Mac 時對調 Ctrl 與 ⌘', h('input', { type: 'checkbox', checked: m.mac_keys, onchange: (e) => this.save({ mac_keys: e.target.checked }) }), P.macKb() ? '開啟時：按 ⌘C，Windows 收到 Ctrl＋C' : '開啟時：按 Ctrl＋C，Mac 收到 ⌘C'));
+      this.card('清除這個瀏覽器的資料', h('p', { class: 'hint' }, '在別人或公用的電腦上用完，請清除。清除後這個瀏覽器不能再連到您的電腦，要重新配對。'),
+        h('div', { class: 'acts' }, h('button', { class: 'danger', id: 'webWipe', onclick: async () => { if (await UI.confirm('會移除配對、設定、紀錄，以及還沒儲存的檔案，不能復原。', '清除', '清除這個瀏覽器的資料？')) { await P.api('wipe'); location.replace(location.pathname); } } }, '🧹 清除資料')));
+    },
+
     async net() {
       const { machine: m } = await P.get('machine');
       const ro = !P.can('DEV', 2);
       const f = (v, ph, type) => h('input', { value: v || '', placeholder: ph, type: type || 'text', disabled: ro, autocomplete: 'off' });
       const broker = f(m.broker, '空白＝公用伺服器'), tu = f(m.turn_url, '例如 turn:turn.example.com:3478'), us = f(m.turn_user, '帳號'), pw = f('', m.has_turn_pw ? '已設定（要更換才輸入）' : '密碼', 'password'), port = f(m.direct_port, '48122', 'number');
       this.card('連線（進階）', h('p', { class: 'hint' }, '一般不用改。跨網段會自動打通；只有連不上，或公司不允許用外部伺服器時才需要設定。'),
-        h('div', { class: 'form' }, h('label', {}, '自架配對伺服器（PeerServer 或 MQTT，只負責牽線，看不到內容；每台都要填一樣的） ', broker), h('h3', {}, 'TURN 中繼（兩邊防火牆都擋住直連時）'), h('label', {}, '網址 ', tu), h('label', {}, '帳號 ', us), h('label', {}, '密碼 ', pw),
-          h('p', { class: 'hint small' }, '兩台都要設定。資料經過中繼時仍然是加密的。'), h('h3', {}, 'IP 直連'), h('label', {}, '連接埠 ', port)),
+        h('div', { class: 'form' }, h('label', {}, '自架配對伺服器（PeerServer 或 MQTT，只負責牽線，看不到內容；每台都要填一樣的' + (WEB ? '；必須是 wss:// 開頭' : '') + '） ', broker), h('h3', {}, 'TURN 中繼（兩邊防火牆都擋住直連時）'), h('label', {}, '網址 ', tu), h('label', {}, '帳號 ', us), h('label', {}, '密碼 ', pw),
+          h('p', { class: 'hint small' }, '兩台都要設定。資料經過中繼時仍然是加密的。'), WEB ? null : [h('h3', {}, 'IP 直連'), h('label', {}, '連接埠 ', port)]),
         ro ? null : h('div', { class: 'acts' }, h('button', { class: 'primary', onclick: async () => { const b = { broker: broker.value.trim(), turn_url: tu.value.trim(), turn_user: us.value.trim(), direct_port: Number(port.value) || 48122 }; if (pw.value) b.turn_pw = pw.value; await this.save(b); } }, '儲存')));
     },
 

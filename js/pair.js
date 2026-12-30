@@ -20,7 +20,7 @@
       this.dc = this.pc.createDataChannel('pair', { negotiated: true, id: 0 });
       this.q = []; this.w = null;
       this.dc.onmessage = (e) => { this.q.push(JSON.parse(e.data)); if (this.w) this.w(); };
-      this.ready = new Promise((res, rej) => { this.dc.onopen = res; this.pc.onconnectionstatechange = () => { if (/failed|closed/.test(this.pc.connectionState)) { this.dead = true; rej(new Error('連線中斷')); if (this.w) this.w(); } }; setTimeout(() => rej(new Error('兩台連不上：可能被防火牆擋住，請試試「IP 直連」')), 20000); });
+      this.ready = new Promise((res, rej) => { this.dc.onopen = res; this.pc.onconnectionstatechange = () => { if (/failed|closed/.test(this.pc.connectionState)) { this.dead = true; rej(new Error('連線中斷')); if (this.w) this.w(); } }; setTimeout(() => rej(new Error(P.desktop ? '兩台連不上：可能被防火牆擋住，請試試「IP 直連」' : '兩台連不上：可能被防火牆擋住，請換一個網路再試')), 20000); });
       this.ready.catch(() => 0);
       this.dc.onclose = () => { this.dead = true; if (this.w) this.w(); };
     }
@@ -139,7 +139,7 @@
             if (m.type !== 'ANSWER' || !m.payload) return;
             if (m.payload.pub && !k) { k = await e.with(String(m.payload.pub)); br.send('OFFER', 'zkminv-' + room, await k.seal(msg)); } else if (k) { const o = await k.open(m.payload); if (o) res(o); }
           }, async (s) => {
-            if (s === 'close') rej(new Error('連不到配對伺服器，請檢查網路或改用「IP 直連」'));
+            if (s === 'close') rej(new Error(P.desktop ? '連不到配對伺服器，請檢查網路或改用「IP 直連」' : '連不到配對伺服器，請檢查網路'));
             if (s !== 'open') return;
             e = await C.ecdh();
             for (let i = 0; i < 6 && !k && br && !br.closed; i++) { br.send('OFFER', 'zkminv-' + room, { pub: e.pub }); await new Promise((r) => setTimeout(r, 2500)); }      // 各家伺服器連上的時間不同，多試幾次

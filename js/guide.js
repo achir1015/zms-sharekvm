@@ -12,7 +12,7 @@
     const box = h('div', {}, h('p', { class: 'hint' }, '選一個主題，小柯會一邊用語音說明一邊示範，講完自動接下一課。教學中可以按「下一句」、「上一句」或「結束」。'),
       lessonList().map((L, i) => h('div', { class: 'lesson', onclick: () => { close(); G.playFrom(i); } },
         h('div', { class: 'n' }, String(i + 1)), h('div', {}, h('b', {}, L.title), h('small', {}, L.desc)))),
-      h('div', { class: 'lesson', onclick: () => { close(); G.playFrom(0); } }, h('div', { class: 'n' }, '▶'), h('div', {}, h('b', {}, '全部從頭播放'), h('small', {}, '約 6 分鐘'))));
+      h('div', { class: 'lesson', onclick: () => { close(); G.playFrom(0); } }, h('div', { class: 'n' }, '▶'), h('div', {}, h('b', {}, '全部從頭播放'), h('small', {}, Platform.desktop ? '約 6 分鐘' : '約 4 分鐘'))));
     close = UI.dialog({ title: '🔊 語音動態教學', width: '500px', body: box, buttons: [] });
   };
 
@@ -20,14 +20,14 @@
     const key = 'km.guideSeen' + (Platform.user ? '.' + Platform.user.uid : '');
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, '1');
-    const ok = await UI.confirm('第一次使用嗎？要不要聽小柯用真人語音，一步一步示範怎麼配對、切換鍵盤滑鼠、看畫面和傳檔？（之後可以按右上角「🔊 語音教學」再聽）', '好，開始教學', '👋 歡迎');
+    const ok = await UI.confirm('第一次使用嗎？要不要聽小柯用真人語音，一步一步示範怎麼配對、' + (Platform.desktop ? '切換鍵盤滑鼠、看畫面' : '看畫面操作電腦') + '和傳檔？（之後可以按右上角「🔊 語音教學」再聽）', '好，開始教學', '👋 歡迎');
     if (ok) G.playFrom(0);
   };
 
-  /** only：desktop＝電腦版；local＝線上版與手機 App；web＝只有線上版；app＝只有手機 App */
+  /** only：desktop＝電腦版；local＝線上版與手機 App；web＝只有線上版；app＝只有手機 App；touch／mouse＝線上版裡用手指／用滑鼠；mac＝Mac 電腦版 */
   function lessonList() {
     const P = global.Platform;
-    const ok = { desktop: P.desktop, local: !P.desktop, web: !P.desktop && !P.mobileApp, app: P.mobileApp, mac: P.isMac() };
+    const ok = { desktop: P.desktop, local: !P.desktop, web: !P.desktop && !P.mobileApp, app: P.mobileApp, mac: P.isMac(), touch: P.touch, mouse: !P.desktop && !P.touch };
     return (global.KM_LESSONS || []).filter((L) => !L.only || ok[L.only]);
   }
 
@@ -103,7 +103,7 @@
     const r = r0 || { left: innerWidth / 2 - 100, top: innerHeight / 2 - 50, width: 200, height: 100 };
     const pad = 6;
     Object.assign(hole.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
-    const bw = 380, bh = bubble.offsetHeight || 160;
+    const bw = bubble.offsetWidth || 380, bh = bubble.offsetHeight || 160;
     let x = r.left + r.width + 16, y = r.top;
     if (x + bw > innerWidth - 10) x = r.left - bw - 16;
     if (x < 10) { x = Math.min(innerWidth - bw - 10, Math.max(10, r.left)); y = r.top + r.height + 14; if (y + bh > innerHeight - 10) y = r.top - bh - 14; }

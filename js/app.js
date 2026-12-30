@@ -9,6 +9,7 @@
     ['home', '🏠 主控台', 'KVM'], ['devices', '🔗 配對裝置', 'DEV'], ['view', '👁 看畫面', 'SCR'], ['files', '📁 剪貼簿與傳檔', 'XFER'],
     ['practice', '🎮 練習場', null], ['admin', '⚙️ 系統', null],
   ];
+  if (!P.desktop) TABS.splice(1, 2, TABS[2], TABS[1]);                  // 線上版最常用的是看畫面，排前面
 
   App.register = (name, page) => { App.pages[name] = page; };
 
@@ -41,7 +42,8 @@
         { text: '登出並取消「記住我」', run: () => logout(true) },
       ]);
     } else {
-      u.innerHTML = P.mobileApp ? '📱<span class="lbl"> 手機版</span>' : '🌐<span class="lbl"> 線上版</span>';
+      u.title = '這台裝置的設定';
+      u.innerHTML = P.mobileApp || P.touch ? '📱<span class="lbl"> 手機版</span>' : '🌐<span class="lbl"> 線上版</span>';
       u.onclick = () => App.go('admin');
     }
     $('#syncBadge').onclick = () => App.go('home');
@@ -103,7 +105,7 @@
 
   App.start = async function () {
     document.title = '資料助秘共用鍵盤滑鼠螢幕工具';
-    if (!P.desktop) { $('#splashMsg').textContent = '線上版還在製作中，目前請使用 Windows 或 Mac 電腦版。'; return; }
+    if (!P.desktop) { await startWeb(); return; }
     const st = await waitReady();
     if (!st) return;
     P.state = st;
@@ -119,6 +121,10 @@
     }
     P.state = await P.get('state');
     P.onLoggedOut = () => { global.UI.toast('登入已過期，請重新登入', 'err'); setTimeout(() => location.reload(), 1500); };
+    await open();
+  };
+
+  async function open() {
     $('#splash').remove();
     buildTabs();
     global.Net.on((t, d) => { if (['peers', 'active', 'config', 'state'].includes(t)) badge(); if (t === 'toast') global.UI.toast(d, 'err'); });
@@ -131,6 +137,42 @@
     });
     setTimeout(App.checkUpdate, 3000);
     setTimeout(() => global.Guide && global.Guide.autoStart(), 1200);
+  }
+
+  // ---------------------------------------------------------------- 線上版：不用登入，資料在這個瀏覽器
+  async function startWeb() {
+    const msg = $('#splashMsg');
+    if (!global.isSecureContext || !global.RTCPeerConnection || !(global.crypto && crypto.subtle)) { msg.textContent = '這個瀏覽器不支援加密連線，請用最新版的 Chrome、Edge、Safari 或 Firefox，並從 https 網址開啟。'; return; }
+    await oneTab();
+    try { await global.Net.start(); } catch (e) { msg.textContent = e.message; return; }
+    if ('serviceWorker' in navigator && !P.mobileApp) navigator.serviceWorker.register('sw.js').catch(() => 0);
+    addEventListener('focus', () => { const c = global.Web.clipIn; if (c && !c.done) setTimeout(() => global.Web.takeClip().catch(() => 0), 200); });      // 切回網頁時，把剛才收到的內容放進剪貼簿
+    await open();
+  }
+  /** 同一個瀏覽器只能有一個分頁連線（共用同一個裝置代號，兩個分頁會互相把對方踢下線） */
+  function oneTab() {
+    if (!navigator.locks) return Promise.resolve();
+    return new Promise((go) => {
+      const hold = (steal) => navigator.locks.request('km-tab', steal ? { steal: true } : { ifAvailable: true }, (lock) => {
+        if (!lock) {
+          const box = $('#splash');
+          box.append(h('button', { class: 'primary big', onclick: () => { box.querySelectorAll('button').forEach((b) => b.remove()); hold(true); } }, '改用這個分頁'));
+          $('#splashMsg').textContent = '已經在另一個分頁開啟了';
+          return null;
+        }
+        go();
+        return new Promise(() => 0);
+      }).catch(() => { global.Net.stop(); document.body.innerHTML = ''; document.body.append(h('div', { class: 'empty' }, h('div', { class: 'big' }, '🗂'), h('p', {}, '已改用另一個分頁'), h('button', { onclick: () => location.reload() }, '回到這裡使用'))); });
+      hold(false);
+    });
+  }
+  /** 加到主畫面：Android、電腦的 Chrome／Edge 可以直接安裝，iPhone／iPad 要從分享選單加入 */
+  let ask = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; });
+  App.install = async function () {
+    if (ask) { ask.prompt(); ask = null; return; }
+    const ios = /iPhone|iPad/.test(P.platformName());
+    global.UI.alert(ios ? '用 Safari 開啟這個網頁，按「分享」按鈕，再選「加入主畫面」。之後點主畫面上的圖示就能使用。' : '打開瀏覽器右上角的選單，選「安裝應用程式」或「加到主畫面」。如果沒有這個選項，表示已經安裝過，或這個瀏覽器不支援。', '加到主畫面');
   };
 
   /** 讓一個元素可以放檔案；ok()：目前收不收 */
@@ -176,6 +218,11 @@
     try {
       let info = null;
       const r = await P.get('update_check');
+      if (!P.desktop) {
+        if (!r.latest) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '重新載入就會換成新版，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '重新載入', cls: 'primary', onclick: () => location.reload() }] });
+        else if (manual) global.UI.toast('已經是最新版（' + r.current + '）', 'ok');
+        return;
+      }
       if (!r.latest && r.info) info = { version: r.info.version, notes: r.info.notes, install: P.can('SYS', 2) && !!r.info.name, page: r.info.page };
       else if (manual) global.UI.toast(r.note || '已經是最新版（' + r.current + '）', 'ok');
       if (info) showUpdate(info);

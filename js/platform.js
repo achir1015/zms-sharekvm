@@ -2,7 +2,7 @@
  * 平台（Platform）：分辨「線上版」「電腦版」「手機 App」，並提供各自的連接層。
  * 電腦版網址帶 ?k=金鑰，由程式核心（Python＋內建 MariaDB）提供 /api/…（帳號、權限、裝置與螢幕排列、傳送紀錄）。
  * 即時事件（滑鼠鍵盤、剪貼簿通知）走 WebSocket /ws：P.wsSend／P.onHost。
- * 線上版／手機版之後加入：網頁不能接管系統滑鼠，但可以「看畫面並操作」電腦（同一套連線引擎 net.js）。
+ * 線上版（沒有 ?k=）：由 local.js 在瀏覽器裡提供同樣的 P.api／P.get；網頁不能接管系統滑鼠，但可以「看畫面並操作」電腦（同一套連線引擎 net.js）。
  */
 (function (global) {
   'use strict';
@@ -39,19 +39,25 @@
     }
     return j.data;
   }
-  const NO = () => Promise.reject(new Error('這個版本還沒有這項功能，請使用電腦版'));
-  P.api = (name, body) => (P.desktop ? req(name, { method: 'POST', body: JSON.stringify(body || {}), headers: { 'X-Session': P.sid, 'Content-Type': 'application/json' } }) : NO());
-  P.get = (name, params) => (P.desktop ? req(name, { method: 'GET' }, params ? '&' + new URLSearchParams(params).toString() : '') : NO());
+  P.api = (name, body) => req(name, { method: 'POST', body: JSON.stringify(body || {}), headers: { 'X-Session': P.sid, 'Content-Type': 'application/json' } });
+  P.get = (name, params) => req(name, { method: 'GET' }, params ? '&' + new URLSearchParams(params).toString() : '');
   P.url = (path, q) => path + '?' + new URLSearchParams(Object.assign({ k: KEY }, q || {})).toString();
+
+  const post = (path, q, body) => fetch(P.url(path, q), { method: 'POST', body }).then((x) => x.json()).then((r) => { if (!r.ok) throw new Error(r.error); });
+  /** 收檔：寫入一段；收圖片：放進剪貼簿 */
+  P.putChunk = (rid, i, off, body) => post('/recv', { rid, i, off }, body);
+  P.putClipImage = (blob) => post('/clip-image', {}, blob);
 
   // ---------------------------------------------------------------- 即時通道
   const hostFns = new Set();
   let ws = null, tries = 0;
   P.onHost = (fn) => { hostFns.add(fn); return () => hostFns.delete(fn); };
   const fire = (m) => hostFns.forEach((fn) => { try { fn(m); } catch (e) { console.error(e); } });
+  P.fire = fire;
   P.wsOpen = () => !!ws && ws.readyState === 1;
   P.wsSend = (m) => { if (P.wsOpen()) ws.send(JSON.stringify(m)); };
   P.wsStart = () => {
+    if (!P.desktop) return;
     ws = new WebSocket('ws://' + location.host + P.url('/ws'));
     ws.binaryType = 'arraybuffer';
     ws.onmessage = (e) => fire(typeof e.data === 'string' ? JSON.parse(e.data) : { t: 'bin', data: e.data });
@@ -77,16 +83,26 @@
   P.mobileApp = P.ios || P.android;
   P.web = !P.desktop && !P.mobileApp;
 
+  /** 用手指操作的裝置（iPad 會自稱 Mac，用觸控點數分辨） */
+  P.touch = !P.desktop && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
+  /** 線上版接的是一般（Windows 配置）鍵盤：讓 Mac 知道要套用 Windows 的中英文切換習慣 */
+  P.kb = () => (P.desktop ? '' : !P.touch && !P.macKb() ? 'Windows' : '');
+  /** 這台接的是 Mac 鍵盤（線上版在 Mac 瀏覽器裡也算） */
+  P.macKb = () => P.isMac() || (!P.desktop && !P.touch && /Mac/.test(navigator.platform || navigator.userAgent));
+
   P.isMac = () => !!(P.desktop && P.state && P.state.mac);
 
   /** 快速鍵的寫法：Mac 顯示 ⌃⌥⌘ */
-  P.hk = (s) => (P.isMac() ? s.replace(/Ctrl＋Alt＋Home/g, '⌃⌥Esc').replace(/Ctrl＋Alt＋/g, '⌃⌥').replace(/Home 緊急返回/g, 'Esc 緊急返回').replace(/Ctrl＋/g, '⌘') : s);
+  P.hk = (s) => (P.macKb() ? s.replace(/Ctrl＋Alt＋Home/g, '⌃⌥Esc').replace(/Ctrl＋Alt＋/g, '⌃⌥').replace(/Home 緊急返回/g, 'Esc 緊急返回').replace(/Ctrl＋/g, '⌘') : s);
 
   /** 這台裝置的平台名稱 */
   P.platformName = () => {
-    if (P.ios) return /iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : 'iPhone';
-    if (P.android) return 'Android';
-    if (!P.desktop) return '線上版';
+    if (!P.desktop) {
+      const u = navigator.userAgent;
+      if (/iPhone|iPod/.test(u)) return 'iPhone';
+      if (/iPad/.test(u) || (navigator.maxTouchPoints > 1 && /Mac/.test(u))) return 'iPad';
+      return P.android || /Android/.test(u) ? 'Android' : '線上版';
+    }
     return /Mac/.test(navigator.platform || navigator.userAgent) ? 'Mac' : 'Windows';
   };
   /** 開外部網址（手機 App 交給系統瀏覽器） */
