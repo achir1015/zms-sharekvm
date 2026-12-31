@@ -88,6 +88,28 @@ Windows 安裝檔目前沒有數位簽章，正準備向 SignPath Foundation 申
 - **輔助使用**：共用鍵盤與滑鼠。
 - **螢幕與系統錄音**：讓別台看到這台的畫面。打開後要重新啟動本程式。
 
+## Windows 裝不了安裝檔時
+
+安裝檔目前沒有數位簽章。Windows 11 如果開著「智慧型應用程式控制」，會直接封鎖安裝檔，也不能單獨放行。這時可以改從原始碼執行，不必關閉這項防護。
+
+先安裝 [Git](https://git-scm.com/) 和 [Python](https://www.python.org/)（3.12 以上、64 位元），再打開 PowerShell 依序執行：
+
+```powershell
+git clone https://github.com/achir1015/zms-sharekvm.git
+cd zms-sharekvm
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python tools\fetch_mariadb.py      # 從官方網站取得 MariaDB
+.venv\Scripts\python tools\init_db_local.py      # 建立資料庫，只需要跑一次
+.venv\Scripts\pythonw main.py                    # 開啟程式
+```
+
+- **以後開啟**：在同一個資料夾執行最後一行，或替它建立捷徑。
+- **更新**：執行 `.venv\Scripts\python tools\update_local.py`。程式內的「版本更新」會下載安裝檔，一樣會被封鎖。
+- **開機自動啟動**：程式內的開關只給安裝版用。請按 `Win + R` 輸入 `shell:startup`，在打開的資料夾放一個捷徑，目標是 `.venv\Scripts\pythonw.exe`，後面加上 `main.py --min`（路徑都要寫完整）。
+- **資料位置**：帳號、設定與資料庫都在這個資料夾的 `data`，請不要刪除或分享。
+- MariaDB 等元件也沒有簽章，能不能執行由 Windows 判斷，不保證每台電腦都可以。
+
 ## 做不到的事
 
 - Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作。
