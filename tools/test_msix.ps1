@@ -42,7 +42,7 @@ Start-Sleep 4; Kill-App
 $before = (Get-FileHash "$legacy\settings.json").Hash
 
 # 2. Store 版：安裝
-$msix = (Get-Item dist-installer/*.msix).FullName
+$msix = (Get-Item dist-installer/*-test.msix).FullName
 Add-AppxPackage -Path $msix -AllowUnsigned
 $pkg = Get-AppxPackage ZMS.ShareKVM.Test
 Check $pkg "安裝套件 $($pkg.PackageFullName)"
