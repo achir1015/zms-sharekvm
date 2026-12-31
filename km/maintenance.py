@@ -237,11 +237,41 @@ def relaunch():
                      start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _startup_lnk():
+    """從原始碼執行時用：Windows「啟動」資料夾裡的捷徑（安裝版用登錄檔 Run，兩者互不影響）。"""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, 7, None, 0, buf):      # 7＝CSIDL_STARTUP
+        raise RuntimeError("找不到 Windows 的「啟動」資料夾")
+    return os.path.join(buf.value, APP_NAME + ".lnk")
+
+
+def _set_autostart_source(on):
+    lnk = _startup_lnk()
+    if not on:
+        if os.path.isfile(lnk):
+            os.remove(lnk)
+        return
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")     # 沒有主控台視窗
+    q = lambda x: "'%s'" % x.replace("'", "''")  # noqa: E731
+    ps = ("$ErrorActionPreference='Stop'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s); $s.TargetPath=%s; "
+          "$s.Arguments=%s; $s.WorkingDirectory=%s; $s.IconLocation=%s; $s.Save()"
+          % (q(lnk), q(exe), q('"%s" --min' % os.path.join(here, "main.py")), q(here),
+             q(os.path.join(here, "packaging", "icon.ico"))))
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, errors="replace",
+                       creationflags=NO_WINDOW)
+    if r.returncode != 0 or not os.path.isfile(lnk):
+        raise RuntimeError(r.stderr.strip() or "建立啟動捷徑失敗")
+
+
 def autostart():
     if sys.platform == "darwin":
         return os.path.isfile(_agent())
     if os.name != "nt":
         return False
+    if not getattr(sys, "frozen", False):
+        return os.path.isfile(_startup_lnk())
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN) as k:
@@ -261,9 +291,11 @@ def set_autostart(on):
         elif os.path.isfile(_agent()):
             os.remove(_agent())
         return
-    if os.name != "nt" or not getattr(sys, "frozen", False):
+    if os.name != "nt":
         from .core import BizError
         raise BizError("開發模式不能設定，請在安裝版使用此功能")
+    if not getattr(sys, "frozen", False):
+        return _set_autostart_source(on)
     import winreg
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN) as k:
         if on:
