@@ -1,7 +1,7 @@
 # Code signing policy
 
-**Status: application in preparation. Windows releases up to and including v0.9.2 are not code signed.**
-目前狀態：準備申請中，v0.9.2 以前的 Windows 安裝檔都沒有數位簽章。
+**Status: application in preparation. No Windows release has been code signed so far.**
+目前狀態：準備申請中，到目前為止的 Windows 安裝檔都沒有數位簽章。
 
 Once the project is accepted, the following applies:
 

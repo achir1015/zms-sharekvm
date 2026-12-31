@@ -12,11 +12,11 @@
 
 | 平台 | 狀態 |
 | --- | --- |
-| Windows 11 | v0.9.2 |
-| macOS 13 以上 | v0.9.2（Intel 版；Apple 晶片經 Rosetta 執行，尚未實機測試） |
-| 線上版 | v0.9.2，看電腦畫面並操作、剪貼簿、傳檔；手機可加到主畫面 |
-| iPhone、iPad App（iOS 17 以上） | v0.9.2，用 Safari 線上安裝，限開發者登記過的裝置 |
-| Android App（Android 8 以上） | v0.9.2，下載 APK 安裝，不用先登記 |
+| Windows 11 | v0.9.3 |
+| macOS 13 以上 | v0.9.3（Intel 版；Apple 晶片經 Rosetta 執行，尚未實機測試） |
+| 線上版 | v0.9.3，看電腦畫面並操作、剪貼簿、傳檔；手機可加到主畫面 |
+| iPhone、iPad App（iOS 17 以上） | v0.9.3，用 Safari 線上安裝，限開發者登記過的裝置 |
+| Android App（Android 8 以上） | v0.9.3，下載 APK 安裝，不用先登記 |
 
 ## 功能
 
