@@ -551,6 +551,8 @@ def api_native(h, q, body):
 # ==================================================================== 系統
 def api_update_check(h, q, body):
     import urllib.error
+    if q.get("auto") and not _base().machine()["auto_update"]:           # 使用者關掉自動檢查：不連線
+        return dict(latest=True, info=None, current=APP_VERSION)
     try:
         info = maintenance.check_update()
     except urllib.error.HTTPError as e:

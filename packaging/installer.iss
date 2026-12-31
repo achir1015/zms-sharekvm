@@ -27,6 +27,8 @@ UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; 安裝時先顯示隱私說明（程式內更新是靜默安裝，不會再顯示）
+InfoBeforeFile=privacy.txt
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -38,6 +40,7 @@ Name: "cht"; MessagesFile: "ChineseTraditional.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "捷徑："
+Name: "updatecheck"; Description: "打開程式時自動檢查新版本（會連線到 GitHub）"; GroupDescription: "網路："
 
 [Files]
 Source: "..\dist\ZMSShareKVM\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -65,6 +68,13 @@ Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 cht.FinishedLabel=安裝完成。%n%n帳號、設定、配對的裝置與資料庫存放在：%n%LOCALAPPDATA%\ZMSShareKVM%n（更新或解除安裝都不會刪除資料，請記得定期備份）
 
 [Code]
+{ 沒有勾「自動檢查新版本」：留一個記號，程式第一次開啟時讀取並關閉這項設定。靜默更新不處理，沿用程式裡的設定。 }
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and (not WizardSilent) and (not WizardIsTaskSelected('updatecheck')) then
+    SaveStringToFile(ExpandConstant('{localappdata}\ZMSShareKVM\no-update-check'), '1', False);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then

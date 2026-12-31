@@ -136,7 +136,7 @@
       const n = (location.hash.slice(1) || 'home').split('/')[0];
       if (n !== App.curName && App.pages[n]) App.go(n);
     });
-    setTimeout(App.checkUpdate, 3000);
+    setTimeout(() => App.checkUpdate(), 3000);
     setTimeout(() => global.Guide && global.Guide.autoStart(), 1200);
   }
 
@@ -219,7 +219,7 @@
   App.checkUpdate = async function (manual) {
     try {
       let info = null;
-      const r = await P.get('update_check');
+      const r = await P.get('update_check', manual ? null : { auto: 1 });
       if (!P.desktop) {
         if (!r.latest && P.mobileApp) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '到安裝頁按「安裝」就會更新，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '前往安裝頁', cls: 'primary', onclick: () => P.openUrl(r.info.page) }] });
         else if (!r.latest) global.UI.dialog({ title: '🎉 有新版本 ' + r.info.version, body: h('p', {}, '重新載入就會換成新版，配對與設定都會保留。'), buttons: [{ text: '稍後' }, { text: '重新載入', cls: 'primary', onclick: () => location.reload() }] });

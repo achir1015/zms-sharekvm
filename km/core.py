@@ -3,10 +3,12 @@
 所有規則都在服務層檢查（畫面只負責顯示）。
 """
 import json
+import os
 import re
 
 from . import passwords, vault
 from .seed import DEFAULT_MACHINE, FUNC_NAMES, FUNCS, LEVEL_NAMES, ROLES
+from .settings import data_dir
 
 
 def host_name():
@@ -256,6 +258,14 @@ class Base:
         m = dict(DEFAULT_MACHINE, **o)
         if m["turn_pw"]:
             m["turn_pw"] = vault.dec(m["turn_pw"]) or ""
+        off = os.path.join(data_dir(), "no-update-check")         # 安裝時沒勾「自動檢查新版本」留下的記號，只用一次
+        if os.path.isfile(off):
+            m["auto_update"] = False
+            self._machine_write(m)
+            try:
+                os.remove(off)
+            except OSError:                                       # 同時有兩個要求時，另一個已經刪掉
+                pass
         if not m["device_id"]:
             m["device_id"] = secrets.token_hex(9)
             self._machine_write(m)
@@ -271,7 +281,8 @@ class Base:
 
     NEED = {"KVM": ("enabled", "edge", "edge_delay", "edge_key", "corner", "hotkeys", "bar", "tip", "drop", "mac_keys"),
             "SCR": ("allow_view", "quality"), "XFER": ("clip", "clip_max_mb", "recv_dir"),
-            "DEV": ("name", "allow_control", "broker", "turn_url", "turn_user", "turn_pw", "direct", "direct_port")}
+            "DEV": ("name", "allow_control", "broker", "turn_url", "turn_user", "turn_pw", "direct", "direct_port"),
+            "SYS": ("auto_update",)}
 
     def machine_save(self, patch):
         m = self.machine()

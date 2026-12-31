@@ -75,6 +75,11 @@ https://github.com/user-attachments/assets/c6008665-2a65-470f-885b-610fd61e56f9
 - 裝置之間點對點加密。公用伺服器只負責牽線，只看得到加密過的資料。
 - 每台裝置都能分開設定：能不能操作、看畫面、同步剪貼簿、收檔案。
 - 不記錄按了哪些鍵。剪貼簿的文字、圖片只經過記憶體；複製的檔案暫存三天後刪除。
+- 會連線到哪些主機、怎麼關閉，見[隱私說明](PRIVACY.md)。
+
+## Code signing policy
+
+Windows 安裝檔目前沒有數位簽章，正準備向 SignPath Foundation 申請。簽章範圍、負責人與核准方式見 [Code signing policy](CODE_SIGNING.md)。
 
 ## Mac 第一次使用
 
@@ -105,6 +110,6 @@ Android：`python apps/android/build.py`（不用 Gradle；JDK 17 與 Android SD
 
 macOS：`bash tools/mac_in_terminal.sh`（打包、簽章、公證），輸入測試 `tools/test_input_mac.py`。
 
-MariaDB 10.11 的 bin 與 share 放在 `packaging/mariadb`（不進 git）。
+MariaDB 放在 `packaging/mariadb`（不進 git），第一次建置前執行 `python tools/fetch_mariadb.py` 從官方網站取得。
 
-功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 的概念，程式全部重新撰寫。授權見 [LICENSE](LICENSE)。
+功能設計參考 Deskflow、Mousehop、MyKVM、MotionDuo、Hopover 的概念，程式全部重新撰寫。授權見 [LICENSE](LICENSE)，內附的第三方元件見 [THIRD-PARTY.md](THIRD-PARTY.md)。

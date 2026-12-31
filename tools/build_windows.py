@@ -5,6 +5,7 @@
 4. Inno Setup 產生 dist-installer/ZMSShareKVM-Setup-<版本>.exe
 
 用法：.venv\\Scripts\\python tools\\build_windows.py
+分段（自動建置要在兩段之間簽章）：--pack 只做 1～3、--installer 只做 4
 """
 import hashlib
 import os
@@ -20,6 +21,8 @@ from km import APP_ID, APP_NAME, APP_VERSION, AUTHOR  # noqa: E402
 ISCC = [os.path.expandvars(r"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"),
         r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe", r"C:\Program Files\Inno Setup 6\ISCC.exe"]
 PY = os.path.join(HERE, ".venv", "Scripts", "python.exe")
+if not os.path.isfile(PY):
+    PY = sys.executable                 # GitHub Actions：直接用目前的 Python
 ENV = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
 SITE_ITEMS = ["index.html", "manifest.webmanifest", "favicon.ico", "version.json", "css", "js", "icons",
               "assets"]
@@ -54,7 +57,7 @@ def make_site(site):
 def prepare():
     check_versions()
     if not os.path.isfile(os.path.join(HERE, "packaging", "mariadb", "bin", "mariadbd.exe")):
-        raise SystemExit("缺少 packaging/mariadb（MariaDB 10.11 的 bin 與 share 最小檔案，可從其他資料助秘系統複製）")
+        raise SystemExit("缺少 packaging/mariadb：先執行 tools/fetch_mariadb.py 從官方網站取得")
     if not os.path.isfile(os.path.join(HERE, "packaging", "icon.ico")):
         subprocess.run([PY, "tools/make_icon.py"], cwd=HERE, check=True, env=ENV)
     make_site(os.path.join(HERE, "build", "site"))
@@ -114,6 +117,9 @@ def installer():
 
 
 if __name__ == "__main__":
-    prepare()
-    pack()
-    installer()
+    only = sys.argv[1:]
+    if "--installer" not in only:
+        prepare()
+        pack()
+    if "--pack" not in only:
+        installer()

@@ -57,6 +57,7 @@
       const row = (t, el, hint) => h('label', { class: 'set' }, h('span', {}, t, hint ? h('small', {}, hint) : null), el);
       this.card('這台電腦', row('裝置名稱', name, '其他裝置會看到這個名稱'),
         P.can('SYS', 2) ? row(P.isMac() ? '登入 Mac 後自動啟動' : 'Windows 開機後自動啟動', h('input', { type: 'checkbox', checked: r.autostart, onchange: async (e) => { try { await P.api('autostart', { on: e.target.checked }); UI.toast('已儲存', 'ok'); } catch (x) { UI.toast(x.message, 'err'); e.target.checked = !e.target.checked; } } }), '縮小啟動，不用登入本程式就能被自己的裝置操作') : null,
+        row('自動檢查新版本', ck('auto_update', 'SYS'), '打開程式時向 GitHub 查詢；關掉後只有按「檢查更新」才會連線'),
         row('允許別台操作這台', ck('allow_control', 'DEV'), '關掉後所有裝置都不能操作；個別裝置在「配對裝置」設定'),
         row('允許別台看這台的畫面', ck('allow_view', 'SCR')),
         P.can('SYS', 2) && !P.isMac() ? row('系統管理員身分', r.elevated ? h('span', { class: 'pill ok' }, '目前就是') : h('button', { onclick: async () => { if (await UI.confirm('重新啟動後，別台也能操作這台「以系統管理員身分執行」的視窗。Windows 會再跳出一次確認。', '重新啟動')) { try { await P.api('elevate'); } catch (e) { UI.toast(e.message, 'err'); } } } }, '以系統管理員身分重新啟動'), '要操作系統管理員視窗時才需要') : null);

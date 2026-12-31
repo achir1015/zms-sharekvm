@@ -40,6 +40,7 @@ DEFAULT_MACHINE = {
     "corner": 40,                    # 靠近角落幾點不切換
     "hotkeys": True,                 # Ctrl＋Alt＋數字
     "mac_keys": True,                # Mac：和 Windows 之間對調 Ctrl 與 ⌘
+    "auto_update": True,             # 打開程式時自動檢查新版本（關掉就只有按「檢查更新」才連線）
     "bar": "top",                    # 切換列：top 上緣、bottom 下緣、off 不用
     "tip": True,                     # 切換時顯示提示
     "drop": True,                    # 拖檔案到邊緣出現放置區

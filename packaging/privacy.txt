@@ -1,0 +1,23 @@
+﻿隱私說明
+
+本程式沒有廣告、沒有使用統計，也不會把您的資料傳給開發者。
+不記錄您按了哪些鍵。帳號、設定與紀錄只存在這台電腦。
+滑鼠鍵盤操作、畫面、剪貼簿、檔案，只在您配對的裝置之間加密傳送。
+
+會連線到外部主機的情況：
+
+1. 打開程式時檢查新版本、下載新版：GitHub。
+   （下一步可以不勾選自動檢查，之後也能在「系統 → 這台電腦」變更）
+2. 配對，以及配對後讓裝置互相找到：
+   0.peerjs.com、broker.emqx.io、broker.hivemq.com。
+   只看得到 IP 位址、隨機代號與加密過的連線資料。
+   沒有配對就不會連線；也可以改用自架的伺服器。
+3. 建立點對點連線：stun.l.google.com、stun.cloudflare.com。
+   只看得到 IP 位址。
+
+本程式會讀取滑鼠與鍵盤，用來切換並操作您配對的其他電腦；
+可以隨時在程式裡暫停，或從 Windows「設定 → 應用程式」解除安裝。
+
+完整說明：https://github.com/achir1015/zms-sharekvm/blob/main/PRIVACY.md
+
+Privacy policy in English: see the link above.
