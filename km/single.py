@@ -9,7 +9,7 @@ import os
 import sys
 import time
 
-from . import APP_NAME
+from . import APP_ID, APP_NAME
 from .settings import data_dir, legacy_dir
 
 _handle = None          # 程式結束前一直開著（作業系統在程式結束時自動解鎖）
@@ -28,6 +28,25 @@ def _try_lock(f):
         return True
     except OSError:
         return False
+
+
+_mutex = None           # Windows：一般安裝版與 Store 版共用的鎖（兩者的資料夾不同，鎖定檔擋不到對方）
+
+
+def _lock_mutex():
+    global _mutex
+    if os.name != "nt" or _mutex:
+        return True
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateMutexW.restype = ctypes.c_void_p
+    h = k.CreateMutexW(None, False, "Local\\" + APP_ID + ".desktop")
+    if h and ctypes.get_last_error() != 183:            # 183＝已經存在；拿不到（權限不足）代表對方以系統管理員執行
+        _mutex = h
+        return True
+    if h:
+        k.CloseHandle(ctypes.c_void_p(h))
+    return False
 
 
 def _lock_legacy():
@@ -51,7 +70,7 @@ def acquire(wait=10.0, path=None):
     f = open(path, "a+")
     t0 = time.time()
     while True:
-        if (path != default or _lock_legacy()) and _try_lock(f):
+        if (path != default or (_lock_mutex() and _lock_legacy())) and _try_lock(f):
             f.seek(0)
             f.truncate()
             f.write(str(os.getpid()))
