@@ -25,6 +25,7 @@ jobs:
       - run: python tools/fetch_mariadb.py
       - run: python tools/build_windows.py
       - run: python tools/build_msix.py
+      - run: python tools/build_msix.py --store
       - name: Try the package
         shell: pwsh
         timeout-minutes: 8
