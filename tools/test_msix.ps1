@@ -14,6 +14,12 @@ function Wait-State($port) {
   }
   throw "port $port not ready"
 }
+trap {
+  # 失敗時留下紀錄
+  Get-ChildItem $legacy, "$env:LOCALAPPDATA\Packages\ZMS.ShareKVM.Test_*\LocalState\ZMSShareKVM" -Filter *.log -ErrorAction SilentlyContinue |
+    ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 25 }
+  Write-Host "::error::$_"; exit 1
+}
 function Check($ok, $text) { if (-not $ok) { throw "FAIL $text" }; "OK   $text" }
 
 # 1. 一般版：安裝、建立帳號
@@ -21,6 +27,8 @@ $dir = "$env:RUNNER_TEMP\app"
 $p = Start-Process (Get-Item dist-installer/*Setup*.exe).FullName "/CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -PassThru
 $null = $p.Handle; if (-not $p.WaitForExit(120000)) { throw 'installer did not finish' }
 Start-Sleep 5; Kill-App
+# 安裝後自動打開的程式可能還在建立資料庫就被關掉：清掉不完整的資料，重新開始
+Remove-Item $legacy -Recurse -Force
 Start-Process "$dir\ZMSShareKVM.exe" '--web 9055'
 $s = Wait-State 9055
 Check (-not $s.store) '一般版不會被當成 Store 版'
