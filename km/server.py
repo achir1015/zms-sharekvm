@@ -24,7 +24,7 @@ from . import APP_NAME, APP_VERSION, CREDIT, maintenance, transfer
 from .core import Base, BizError, clean_addr, safe_name
 from .inputbridge import SUPPORTED, InputBridge
 from .seed import FUNCS, ROLES
-from .settings import data_dir, program_dir, resource_dir
+from .settings import data_dir, program_dir, resource_dir, store_family
 
 KEY = os.environ.get("KM_KEY") or secrets.token_urlsafe(18)
 STATE = {"db": None, "st": None, "ready": False, "error": "", "native": None, "watcher": None, "active_uid": "", "input": None,
@@ -94,7 +94,7 @@ def api_state(h, q, body):
     a = SESSIONS.get(h.headers.get("X-Session") or "")
     out = dict(ready=STATE["ready"], error=STATE["error"], app=APP_NAME, version=APP_VERSION, credit=CREDIT,
                native=bool(STATE["native"]), funcs=[dict(id=f[0], name=f[1], desc=f[2]) for f in FUNCS],
-               roles=ROLES, last_user=STATE["st"].last_user if STATE["st"] else "", os=os.name, mac=sys.platform == "darwin")
+               roles=ROLES, last_user=STATE["st"].last_user if STATE["st"] else "", os=os.name, mac=sys.platform == "darwin", store=bool(store_family()))
     if STATE["ready"]:
         b = Base(STATE["db"])
         out["has_users"] = b.has_users()
@@ -277,6 +277,9 @@ def api_arrange(h, q, body):
 def api_autostart(h, q, body):
     a = _sess(h, q)
     a.need("SYS")
+    if store_family():
+        os.startfile("ms-settings:startupapps")          # Store 版的開機啟動由 Windows 設定管理
+        return dict(on=False)
     maintenance.set_autostart(bool(body.get("on")))
     a.log("autostart", "", str(bool(body.get("on"))))
     return dict(on=maintenance.autostart())
@@ -286,6 +289,8 @@ def api_elevate(h, q, body):
     """以系統管理員身分重新啟動：這樣才能操作「以系統管理員身分執行」的程式視窗（Windows 會跳出確認）。"""
     a = _sess(h, q)
     a.need("SYS")
+    if store_family():
+        raise BizError("Microsoft Store 版不能以系統管理員身分執行")
     if not maintenance.relaunch_admin():
         raise BizError("沒有取得系統管理員權限，維持原本的方式執行")
     a.log("elevate")
@@ -551,6 +556,8 @@ def api_native(h, q, body):
 # ==================================================================== 系統
 def api_update_check(h, q, body):
     import urllib.error
+    if store_family():
+        return dict(latest=True, info=None, current=APP_VERSION, note="這個版本由 Microsoft Store 自動更新")
     if q.get("auto") and not _base().machine()["auto_update"]:           # 使用者關掉自動檢查：不連線
         return dict(latest=True, info=None, current=APP_VERSION)
     try:
@@ -568,6 +575,8 @@ def api_update_check(h, q, body):
 def api_update_install(h, q, body):
     a = _sess(h, q)
     a.need("SYS")
+    if store_family():
+        raise ApiError("這個版本由 Microsoft Store 自動更新")
     info = maintenance.check_update()
     if not info or not info.get("name"):
         raise ApiError("找不到可以自動安裝的新版本，請到發佈頁下載")

@@ -1,0 +1,38 @@
+# Builds a test package in Microsoft Store format (MSIX) and tries it on a disposable GitHub-hosted runner.
+# The package is unsigned and is only kept as a workflow artifact. Nothing is published.
+name: Store package test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [store-test]
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python tools/fetch_mariadb.py
+      - run: python tools/build_windows.py
+      - run: python tools/build_msix.py
+      - name: Try the package
+        shell: pwsh
+        timeout-minutes: 8
+        run: ./tools/test_msix.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: msix-test
+          path: |
+            dist-installer/*.msix
+            msix-test/

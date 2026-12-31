@@ -4,6 +4,7 @@
   const { h } = global.UI;
   const P = global.Platform;
   const UI = global.UI, WEB = !P.desktop, SITE = 'https://achir1015.github.io/zms-sharekvm/';
+  const STORE = () => !!(P.state && P.state.store);                  // Microsoft Store 版：更新、開機啟動由 Windows 管理
 
   const Page = {
     async render(main, arg) {
@@ -32,14 +33,15 @@
           h('p', { class: 'muted small' }, '線上版、手機瀏覽器可以看電腦畫面並操作：', h('a', { href: SITE, onclick: (e) => { e.preventDefault(); P.openUrl(SITE); } }, SITE), '。iPhone、iPad 可以安裝 App：', h('a', { href: SITE + 'ios/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'ios/'); } }, SITE + 'ios/'), '。Android 手機、平板：', h('a', { href: SITE + 'android/', onclick: (e) => { e.preventDefault(); P.openUrl(SITE + 'android/'); } }, SITE + 'android/')))),
         h('div', { class: 'acts' },
           h('button', { class: 'primary', onclick: () => global.App.checkUpdate(true) }, '🔄 檢查更新'),
-          P.mobileApp ? null : WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
+          P.mobileApp ? null : WEB ? h('button', { onclick: () => global.App.install() }, '📲 加到主畫面') : STORE() ? null : h('button', { onclick: async () => { try { await P.api('shortcut'); UI.toast('已在桌面建立捷徑', 'ok'); } catch (e) { UI.toast(e.message, 'err'); } } }, '🖥 建立桌面捷徑'),
           h('button', { onclick: () => global.Guide.menu() }, '🔊 播放語音教學')));
       this.card('做不到的事', h('ul', {},
         WEB ? h('li', {}, (P.mobileApp ? '手機、平板不能把自己的滑鼠鍵盤分享給電腦，也不能' : '瀏覽器不能接管整台電腦的滑鼠鍵盤，也不能') + '被別台操作。推到螢幕邊緣就切換，要用 Windows 或 Mac 電腦版。') : null,
         WEB ? h('li', {}, (P.mobileApp ? 'App 要開著才連得上；' : '網頁要開著才連得上；') + '手機鎖定螢幕或切到別的 App 一陣子，連線會暫停，回來會自動重連。') : null,
         P.isMac() ? h('li', {}, 'Mac 的登入與鎖定畫面，系統不允許任何程式從遠端操作；正在輸入密碼時，這台 Mac 的鍵盤也暫時不能拿去操作別台。') : null,
         h('li', {}, 'Windows 的「使用者帳戶控制」確認畫面與鎖定畫面，系統不允許任何程式從遠端操作，請到那台按。'),
-        h('li', {}, '以系統管理員身分執行的視窗，要在被操作的那台把本程式也用系統管理員身分重新啟動（系統 → 這台電腦）。'),
+        h('li', {}, STORE() ? '別台操作這台時，不能操作「以系統管理員身分執行」的視窗，這是 Microsoft Store 版的限制。' : '以系統管理員身分執行的視窗，要在被操作的那台把本程式也用系統管理員身分重新啟動（系統 → 這台電腦）。'),
+        STORE() ? h('li', {}, 'Microsoft Store 版移除程式時，Windows 會一併刪除帳號、配對與紀錄。移除前請先到「公司與備份」備份。') : null,
         h('li', {}, '兩邊的網路防火牆都很嚴時可能無法直接連線，需要自備 TURN 中繼伺服器（系統 → 連線）。')));
     },
 
@@ -56,11 +58,11 @@
       const name = h('input', { value: m.name, maxlength: 40, disabled: !can('DEV'), onchange: (e) => this.save({ name: e.target.value.trim() }) });
       const row = (t, el, hint) => h('label', { class: 'set' }, h('span', {}, t, hint ? h('small', {}, hint) : null), el);
       this.card('這台電腦', row('裝置名稱', name, '其他裝置會看到這個名稱'),
-        P.can('SYS', 2) ? row(P.isMac() ? '登入 Mac 後自動啟動' : 'Windows 開機後自動啟動', h('input', { type: 'checkbox', checked: r.autostart, onchange: async (e) => { try { await P.api('autostart', { on: e.target.checked }); UI.toast('已儲存', 'ok'); } catch (x) { UI.toast(x.message, 'err'); e.target.checked = !e.target.checked; } } }), '縮小啟動，不用登入本程式就能被自己的裝置操作') : null,
-        row('自動檢查新版本', ck('auto_update', 'SYS'), '打開程式時向 GitHub 查詢；關掉後只有按「檢查更新」才會連線'),
+        P.can('SYS', 2) && STORE() ? row('Windows 開機後自動啟動', h('button', { onclick: async () => { try { await P.api('autostart', { on: true }); } catch (e) { UI.toast(e.message, 'err'); } } }, '開啟 Windows 設定'), '在「啟動」清單打開或關閉「共用鍵盤滑鼠螢幕」') : P.can('SYS', 2) ? row(P.isMac() ? '登入 Mac 後自動啟動' : 'Windows 開機後自動啟動', h('input', { type: 'checkbox', checked: r.autostart, onchange: async (e) => { try { await P.api('autostart', { on: e.target.checked }); UI.toast('已儲存', 'ok'); } catch (x) { UI.toast(x.message, 'err'); e.target.checked = !e.target.checked; } } }), '縮小啟動，不用登入本程式就能被自己的裝置操作') : null,
+        STORE() ? null : row('自動檢查新版本', ck('auto_update', 'SYS'), '打開程式時向 GitHub 查詢；關掉後只有按「檢查更新」才會連線'),
         row('允許別台操作這台', ck('allow_control', 'DEV'), '關掉後所有裝置都不能操作；個別裝置在「配對裝置」設定'),
         row('允許別台看這台的畫面', ck('allow_view', 'SCR')),
-        P.can('SYS', 2) && !P.isMac() ? row('系統管理員身分', r.elevated ? h('span', { class: 'pill ok' }, '目前就是') : h('button', { onclick: async () => { if (await UI.confirm('重新啟動後，別台也能操作這台「以系統管理員身分執行」的視窗。Windows 會再跳出一次確認。', '重新啟動')) { try { await P.api('elevate'); } catch (e) { UI.toast(e.message, 'err'); } } } }, '以系統管理員身分重新啟動'), '要操作系統管理員視窗時才需要') : null);
+        P.can('SYS', 2) && !P.isMac() && !STORE() ? row('系統管理員身分', r.elevated ? h('span', { class: 'pill ok' }, '目前就是') : h('button', { onclick: async () => { if (await UI.confirm('重新啟動後，別台也能操作這台「以系統管理員身分執行」的視窗。Windows 會再跳出一次確認。', '重新啟動')) { try { await P.api('elevate'); } catch (e) { UI.toast(e.message, 'err'); } } } }, '以系統管理員身分重新啟動'), '要操作系統管理員視窗時才需要') : null);
       this.card('滑鼠切換', row('滑鼠移到螢幕邊緣就切換', ck('edge', 'KVM'), '關掉後只用快速鍵與按鈕'),
         row('在邊緣停留多久才切換（毫秒）', num('edge_delay', 'KVM', 0, 2000), '常常不小心切過去就調大一點'),
         row('要同時按住按鍵才切換', pick('edge_key', 'KVM', P.isMac() ? [['', '不用'], ['ctrl', '⌃ Control'], ['shift', '⇧ Shift'], ['alt', '⌥ Option'], ['meta', '⌘ Command']] : [['', '不用'], ['ctrl', 'Ctrl'], ['shift', 'Shift'], ['alt', 'Alt']])),

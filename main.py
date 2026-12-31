@@ -160,9 +160,24 @@ def _mac_webview(win):
     AppHelper.callAfter(run)
 
 
+def import_store_data():
+    """Store 版第一次開啟：複製一般安裝版的資料。失敗就說明原因並結束，不建立空白資料。"""
+    from km import APP_NAME
+    from km.settings import import_legacy, store_family
+    if not store_family():
+        return
+    try:
+        import_legacy()
+    except Exception as e:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, "無法帶入原本版本的資料：\n%s\n\n原本的資料沒有更動。" % e, APP_NAME, 0x30)
+        sys.exit(1)
+
+
 def run_web(port):
     os.environ.setdefault("KM_KEY", "dev")
     from km import server
+    import_store_data()
     server.KEY = os.environ["KM_KEY"]
     threading.Thread(target=server.start_database, kwargs=dict(watch=bool(os.environ.get("KM_WATCH"))),
                      daemon=True).start()
@@ -181,8 +196,10 @@ def run_desktop():
     if not single.acquire(wait=10.0):
         single.activate_existing()
         sys.exit(0)
+    import_store_data()
     _log_to_file()
-    if os.name == "nt":
+    from km.settings import store_family
+    if os.name == "nt" and not store_family():          # Store 版由套件決定工作列的識別
         try:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ZMS.ShareKVM")

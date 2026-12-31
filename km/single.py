@@ -10,9 +10,10 @@ import sys
 import time
 
 from . import APP_NAME
-from .settings import data_dir
+from .settings import data_dir, legacy_dir
 
 _handle = None          # 程式結束前一直開著（作業系統在程式結束時自動解鎖）
+_legacy = None          # Store 版：同時鎖住一般安裝版，兩種版本不會一起執行（滑鼠鍵盤會被接管兩次）
 
 
 def _try_lock(f):
@@ -29,14 +30,28 @@ def _try_lock(f):
         return False
 
 
+def _lock_legacy():
+    global _legacy
+    p = os.path.join(legacy_dir(), "instance.lock") if legacy_dir() else ""
+    if _legacy or not os.path.isfile(p):
+        return True
+    f = open(p, "rb")                      # 只讀不寫：Store 版寫入一般安裝版的資料夾會被 Windows 導到別處
+    if _try_lock(f):
+        _legacy = f
+        return True
+    f.close()
+    return False
+
+
 def acquire(wait=10.0, path=None):
     """拿到鎖回傳 True；別的共用鍵盤滑鼠螢幕工具開著（等了 wait 秒仍拿不到）回傳 False。"""
     global _handle
-    path = path or os.path.join(data_dir(), "instance.lock")
+    default = os.path.join(data_dir(), "instance.lock")
+    path = path or default
     f = open(path, "a+")
     t0 = time.time()
     while True:
-        if _try_lock(f):
+        if (path != default or _lock_legacy()) and _try_lock(f):
             f.seek(0)
             f.truncate()
             f.write(str(os.getpid()))
