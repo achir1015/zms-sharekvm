@@ -14,7 +14,7 @@
 
 | 時機 | 主機 | 對方看得到什麼 | 怎麼關閉 |
 | --- | --- | --- | --- |
-| 打開電腦版時檢查新版本；按「檢查更新」；下載新版 | api.github.com、github.com | IP 位址、程式名稱 | 安裝時不勾「自動檢查新版本」，或在「系統 → 這台電腦」關閉 |
+| 打開電腦版時檢查新版本；按「檢查更新」；下載新版 | api.github.com、github.com | IP 位址、程式名稱 | 安裝時不勾「自動檢查新版本」，或在「系統 → 這台電腦」關閉。Microsoft Store 版由 Store 更新，不會連線檢查 |
 | 配對過程中，以及配對後讓裝置互相找到 | 0.peerjs.com、broker.emqx.io、broker.hivemq.com | IP 位址、隨機代號、加密過的連線資料 | 在「系統 → 連線」改用自架的伺服器；沒有配對就不會連線 |
 | 建立點對點連線 | stun.l.google.com、stun.cloudflare.com | IP 位址 | 沒有配對就不會連線 |
 | 您自己填了 TURN 中繼伺服器 | 您填的主機 | IP 位址、加密過的內容 | 清空該設定 |
@@ -22,7 +22,7 @@
 
 這些主機由各自的公司經營，適用它們自己的隱私權政策，請到各家網站查看：[GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)、[PeerJS](https://peerjs.com/)、[EMQX](https://www.emqx.com/)、[HiveMQ](https://www.hivemq.com/)、[Google](https://policies.google.com/privacy)、[Cloudflare](https://www.cloudflare.com/privacypolicy/)。
 
-**刪除資料**：解除安裝不會刪除資料，請自行刪除 `%LOCALAPPDATA%\ZMSShareKVM`（Mac 的位置顯示在程式裡）。線上版在「系統 → 這台裝置」清除。
+**刪除資料**：解除安裝不會刪除資料，請自行刪除 `%LOCALAPPDATA%\ZMSShareKVM`（Mac 的位置顯示在程式裡）。線上版在「系統 → 這台裝置」清除。Microsoft Store 版相反：移除程式時，Windows 會一併刪除資料，請先備份。
 
 有問題請到 [GitHub Issues](https://github.com/achir1015/zms-sharekvm/issues) 提出。
 
@@ -38,7 +38,7 @@ This program has no advertising and no usage analytics, and it does not send you
 
 | When | Host | What the host can see | How to turn it off |
 | --- | --- | --- | --- |
-| Checking for a new version when the desktop version opens; pressing "Check for updates"; downloading an update | api.github.com, github.com | IP address, program name | Clear the update-check option in the installer, or turn it off in System → This computer |
+| Checking for a new version when the desktop version opens; pressing "Check for updates"; downloading an update | api.github.com, github.com | IP address, program name | Clear the update-check option in the installer, or turn it off in System → This computer. The Microsoft Store version is updated by the Store and does not make this check |
 | While pairing, and afterwards so paired devices can find each other | 0.peerjs.com, broker.emqx.io, broker.hivemq.com | IP address, random identifiers, encrypted connection data | Enter your own server in System → Connection. Nothing is contacted while unpaired |
 | Setting up the peer-to-peer connection | stun.l.google.com, stun.cloudflare.com | IP address | Nothing is contacted while unpaired |
 | Only if you enter your own TURN relay | The host you enter | IP address, encrypted content | Clear that setting |
@@ -46,4 +46,4 @@ This program has no advertising and no usage analytics, and it does not send you
 
 These hosts are run by their own operators under their own privacy policies, linked above.
 
-**Deleting your data:** uninstalling keeps your data. Delete `%LOCALAPPDATA%\ZMSShareKVM` yourself to remove it.
+**Deleting your data:** uninstalling keeps your data. Delete `%LOCALAPPDATA%\ZMSShareKVM` yourself to remove it. The Microsoft Store version is different: Windows deletes its data when you uninstall it, so make a backup first.
