@@ -64,7 +64,8 @@
         row('在邊緣停留多久才切換（毫秒）', num('edge_delay', 'KVM', 0, 2000), '常常不小心切過去就調大一點'),
         row('要同時按住按鍵才切換', pick('edge_key', 'KVM', P.isMac() ? [['', '不用'], ['ctrl', '⌃ Control'], ['shift', '⇧ Shift'], ['alt', '⌥ Option'], ['meta', '⌘ Command']] : [['', '不用'], ['ctrl', 'Ctrl'], ['shift', 'Shift'], ['alt', 'Alt']])),
         row('角落不切換的範圍（點）', num('corner', 'KVM', 0, 300), '避免點「關閉」或「開始」時切過去'),
-        row('使用快速鍵', ck('hotkeys', 'KVM'), P.hk('Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、Home 緊急返回')),
+        row('使用快速鍵', ck('hotkeys', 'KVM'), P.hk('Ctrl＋Alt＋1 回到這台、2～9 切到各台、L 鎖定、0 打開切換選單、Home 緊急返回')),
+        row('切換列（下拉選另一台）', pick('bar', 'KVM', [['top', '螢幕上緣'], ['bottom', '螢幕下緣'], ['off', '不使用']]), '滑鼠停在螢幕邊緣的正中間，就會出現；那一側有排別的裝置時，會自動換到另一側'),
         P.isMac() ? row('和 Windows 之間對調 Ctrl 與 ⌘', ck('mac_keys', 'KVM'), '開啟時：用這台按 ⌘C，Windows 收到 Ctrl＋C；用 Windows 按 Ctrl＋C，這台收到 ⌘C') : null,
         row('切換時顯示提示', ck('tip', 'KVM')), row('拖檔案到邊緣時出現放置區', ck('drop', 'KVM')));
       this.card('看畫面、剪貼簿與收檔', row('看畫面的畫質', pick('quality', 'SCR', [['auto', '自動'], ['sharp', '清晰（看文字）'], ['smooth', '順暢（看影片）'], ['save', '省流量']])),

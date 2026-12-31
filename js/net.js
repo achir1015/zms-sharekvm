@@ -100,7 +100,7 @@
     send(o) { if (this.ctl.readyState === 'open') { this.ctl.send(JSON.stringify(o)); return true; } return false; }
     hi() {
       const m = N.cfg.machine, d = N.dev(this.id) || {};
-      this.send({ t: 'hi', name: m.name, platform: P.platformName(), kb: P.kb(), screens: N.screens, ver: global.KM_VERSION,
+      this.send({ t: 'hi', name: m.name, platform: P.platformName(), kb: P.kb(), screens: N.screens, ver: global.KM_VERSION, bar: !!P.desktop,
         can: { control: !!(m.allow_control && d.allow_control !== 0 && N.cfg.native), view: !!(m.allow_view && d.allow_view !== 0 && !(N.cfg.perm && !N.cfg.perm.screen)), clip: m.clip !== 'off' && d.allow_clip !== 0, file: d.allow_file !== 0 } });
     }
     /** 送出輸入事件：純移動走不重送的通道；其他走可靠通道並附上目前位置，點下去的地方才會準 */
@@ -284,9 +284,9 @@
   N.list = () => {
     const out = (N.cfg ? N.cfg.devices : []).map((d) => {
       const L = N.links.get(d.device_id), on = !!(L && L.open && L.info);
-      return { id: d.device_id, name: d.alias || d.name, platform: d.platform, col: d.col, row: d.row, speed: d.speed, online: on, screens: on ? L.info.screens : [], can: on ? L.info.can : {}, rtt: on ? L.rtt : 0, blocked: !!d.blocked, raw: d };
+      return { id: d.device_id, name: d.alias || d.name, platform: d.platform, col: d.col, row: d.row, speed: d.speed, online: on, screens: on ? L.info.screens : [], bar: on && !!L.info.bar, can: on ? L.info.can : {}, rtt: on ? L.rtt : 0, blocked: !!d.blocked, raw: d };
     });
-    for (const s of N.sims.values()) out.push({ id: s.id, name: s.name, platform: s.platform, col: s.col, row: s.row, speed: 1, online: true, screens: s.screens, can: { control: true, view: true, clip: true, file: true }, rtt: 0, virtual: true });
+    for (const s of N.sims.values()) out.push({ id: s.id, name: s.name, platform: s.platform, col: s.col, row: s.row, speed: 1, online: true, bar: true, screens: s.screens, can: { control: true, view: true, clip: true, file: true }, rtt: 0, virtual: true });
     return out;
   };
   N.peer = (id) => N.sims.get(id) || N.links.get(id) || null;
@@ -294,8 +294,8 @@
   N.layout = function (force) {
     if (!N.cfg) return;
     const m = N.cfg.machine;
-    const devs = N.list().filter((d) => !d.blocked).map((d) => ({ id: d.id, name: d.name, col: d.col, row: d.row, speed: d.speed, online: d.online && !!d.can.control, screens: d.screens.length ? d.screens : [{ x: 0, y: 0, w: 1920, h: 1080, scale: 1 }] }));
-    const o = { t: 'layout', enabled: !!m.enabled, devs, opts: { edge: m.edge, edge_delay: m.edge_delay, edge_key: m.edge_key, corner: m.corner, hotkeys: m.hotkeys, tip: m.tip, drop: m.drop } };
+    const devs = N.list().filter((d) => !d.blocked).map((d) => ({ id: d.id, name: d.name, col: d.col, row: d.row, speed: d.speed, online: d.online && !!d.can.control, bar: !!d.bar, screens: d.screens.length ? d.screens : [{ x: 0, y: 0, w: 1920, h: 1080, scale: 1 }] }));
+    const o = { t: 'layout', enabled: !!m.enabled, devs, opts: { edge: m.edge, edge_delay: m.edge_delay, edge_key: m.edge_key, corner: m.corner, hotkeys: m.hotkeys, bar: m.bar, me: m.name, tip: m.tip, drop: m.drop } };
     const s = JSON.stringify(o);
     if (s !== lastLayout || force) { lastLayout = s; P.wsSend(o); emit('layout'); }
   };
@@ -318,6 +318,7 @@
       case 'hotkey':
         if (ev.name === 'lock') { N.locked = ev.on; P.wsSend({ t: 'tip', text: ev.on ? '已鎖定在目前這台' : '已解除鎖定' }); emit('lock'); }
         if (ev.name === 'offline') P.wsSend({ t: 'tip', text: N.nameOf(ev.dev) + ' 不在線上' });
+        if (ev.name === 'view_exit' || ev.name === 'view_menu') emit(ev.name);
         break;
       case 'drop': global.Xfer.send(ev.dev, ev.files.map(global.Xfer.hostFile)).catch((e) => N.log(e.message, 'err')); break;
       case 'clip': N.lastClip = ev; emit('clip', ev); if (N.cfg && N.cfg.machine.clip === 'auto' && !N.clipSeen(ev.kind, ev)) N.pushClip(); break;

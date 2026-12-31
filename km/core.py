@@ -269,7 +269,7 @@ class Base:
             m["turn_pw"] = vault.enc(m["turn_pw"])
         self.db.exec("REPLACE INTO sys_meta (k, v) VALUES ('machine', %s)", (json.dumps(m, ensure_ascii=False),))
 
-    NEED = {"KVM": ("enabled", "edge", "edge_delay", "edge_key", "corner", "hotkeys", "tip", "drop", "mac_keys"),
+    NEED = {"KVM": ("enabled", "edge", "edge_delay", "edge_key", "corner", "hotkeys", "bar", "tip", "drop", "mac_keys"),
             "SCR": ("allow_view", "quality"), "XFER": ("clip", "clip_max_mb", "recv_dir"),
             "DEV": ("name", "allow_control", "broker", "turn_url", "turn_user", "turn_pw", "direct", "direct_port")}
 

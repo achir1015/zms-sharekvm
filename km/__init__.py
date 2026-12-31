@@ -2,7 +2,7 @@
 APP_NAME = "資料助秘共用鍵盤滑鼠螢幕工具"
 APP_FULL = APP_NAME
 APP_SHORT = "共用鍵盤滑鼠螢幕工具"
-APP_VERSION = "0.9.1"
+APP_VERSION = "0.9.2"
 APP_ID = "ZMSShareKVM"                  # 資料夾、執行檔、安裝檔名稱
 GITHUB_REPO = "achir1015/zms-sharekvm"
 AUTHOR = "吳玉柱"

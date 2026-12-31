@@ -23,7 +23,7 @@ from PyObjCTools import AppHelper
 
 from . import keys
 from .macutil import preload
-from .switcher import Switcher, nearest
+from .switcher import BAR, Switcher, clean_bar, nearest
 
 preload(Q)
 TAG = 0x5A4D534B                    # 自己注入的事件做記號，攔截時看到就放行
@@ -158,6 +158,7 @@ class Injector:
         self.click = (None, 0.0, 0, 0, 0)                        # 按鈕、時間、x、y、連按次數
         self.rest = [0.0, 0.0]
         self.woke = 0.0
+        self.on_bar = lambda src, bar: None
         self.ime_t = 0.0
         self.aid = ctypes.c_uint32(0)
 
@@ -339,8 +340,11 @@ class Injector:
                     self._ime()
                 elif k == "t":
                     self._text(str(e[1]))
+                elif k == "bar":                                 # 別台的切換列要顯示在這台的螢幕上
+                    self.on_bar(src, e[1] if len(e) > 1 else None)
                 elif k in ("leave", "r"):
                     self._release(held)
+                    self.on_bar(src, None)
 
     def _release(self, held):
         for c in list(held):
@@ -357,6 +361,7 @@ class Injector:
                 if h:
                     self._release(h)
                 self.held.pop(s, None)
+                self.on_bar(s, None)
 
 
 # ==================================================================== 浮動視窗（切換提示、邊緣放檔區）
@@ -398,6 +403,49 @@ class KMOverlayView(NSView):
         return bool(self.owner.dropped(info.draggingPasteboard()))
 
 
+class KMBarView(NSView):
+    """切換列：標題＋裝置清單。點選由操作的那台判斷，這裡只負責畫。"""
+    def initWithFrame_(self, frame):
+        self = objc.super(KMBarView, self).initWithFrame_(frame)
+        if self is not None:
+            self.spec = None
+        return self
+
+    def isFlipped(self):
+        return True
+
+    def drawRect_(self, rect):
+        b, sz = self.spec, self.bounds().size
+        if not b:
+            return
+        k = b["k"]
+        rgb = NSColor.colorWithSRGBRed_green_blue_alpha_
+
+        def text(s, x, y, w, h, bold, color, center=False):
+            st = NSMutableParagraphStyle.alloc().init()
+            st.setLineBreakMode_(4)                              # 太長用…
+            if center:
+                st.setAlignment_(NSTextAlignmentCenter)
+            f = NSFont.boldSystemFontOfSize_(15 * k) if bold else NSFont.systemFontOfSize_(15 * k)
+            at = {NSFontAttributeName: f, NSForegroundColorAttributeName: color, NSParagraphStyleAttributeName: st}
+            hh = 20 * k
+            NSString.stringWithString_(s).drawInRect_withAttributes_(NSMakeRect(x, y + (h - hh) / 2, w, hh), at)
+        path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(self.bounds(), 10 * k, 10 * k)
+        path.addClip()
+        rgb(0.118, 0.161, 0.231, 0.96).setFill()
+        path.fill()
+        th, rh = BAR["pill"][1] * k, BAR["row"][1] * k
+        rgb(0.09, 0.25, 0.56, 1).setFill()
+        NSBezierPath.fillRect_(NSMakeRect(0, 0, sz.width, th))
+        text(b["title"], 10 * k, 0, sz.width - 20 * k, th, True, NSColor.whiteColor(), True)
+        for i, r in enumerate(b["rows"]):
+            y = th + rh * i
+            if i == b["hover"] and r["on"]:
+                rgb(0.055, 0.647, 0.643, 1).setFill()
+                NSBezierPath.fillRect_(NSMakeRect(4 * k, y + 2 * k, sz.width - 8 * k, rh - 4 * k))
+            text(("● " if r["cur"] else "　") + r["text"], 14 * k, y, sz.width - 26 * k, rh, r["cur"], NSColor.whiteColor() if r["on"] else rgb(0.55, 0.58, 0.63, 1))
+
+
 def pasteboard_files(pb):
     out = []
     for item in pb.pasteboardItems() or []:
@@ -411,7 +459,8 @@ def pasteboard_files(pb):
 class Overlay:
     def __init__(self, on_drop):
         self.on_drop = on_drop
-        self.tip, self.drop = self._make(False), self._make(True)
+        self.tip, self.drop, self.bar = self._make(False), self._make(True), self._make(False)
+        self.bar.setContentView_(KMBarView.alloc().initWithFrame_(NSMakeRect(0, 0, 10, 10)))
         self.tip_until = 0
         self.drop_dev = ""
 
@@ -440,6 +489,17 @@ class Overlay:
         w = min(600, 90 + 25 * len(text))
         self._show(self.tip, text, 22, screen["x"] + (screen["w"] - w) / 2, screen["y"] + screen["h"] * 0.12, w, 60)
         self.tip_until = time.monotonic() + secs
+
+    def show_bar(self, b):
+        if not b:
+            self.bar.orderOut_(None)
+            return
+        v = self.bar.contentView()
+        v.spec = b
+        top = Q.CGDisplayBounds(Q.CGMainDisplayID()).size.height
+        self.bar.setFrame_display_(NSMakeRect(b["x"], top - b["y"] - b["h"], b["w"], b["h"]), True)
+        v.setNeedsDisplay_(True)
+        self.bar.orderFrontRegardless()
 
     def show_drop(self, text, dev, direction, screen, x, y):
         w, h = 190, 200
@@ -505,6 +565,8 @@ class InputDaemon:
         self.sw.esc = True                                       # Mac 筆電沒有 Home 鍵：⌃⌥Esc 也能緊急返回
         self.screens = self.sw.me = list_screens()
         self.inj = Injector()
+        self.inj.on_bar = lambda src, b: self._bar(src, b)
+        self.bar_src = None                                      # 目前畫在這台螢幕上的切換列是誰的（''＝這台自己）
         self.inj.set_screens(self.screens)
         self.cursor = Cursor()
         self.taps = {}                                           # mouse／keys → (tap, source)
@@ -520,8 +582,18 @@ class InputDaemon:
         self.stop = False
         self.secure = False
 
+    def _bar(self, src, b):
+        """任何執行緒都能呼叫：排到主執行緒再畫。"""
+        if b is None and self.bar_src != src:
+            return
+        self.bar_src = src if b else None
+        AppHelper.callAfter(self.ov.show_bar, clean_bar(b))
+
     # ------------------------------------------------------------ 與主程式通訊
     def emit(self, m):
+        if m["t"] == "bar":
+            self._bar("", m["bar"])
+            return
         if m["t"] == "in":
             last = self.out[-1] if self.out else None
             if last and last["t"] == "in" and last["dev"] == m["dev"] and m["e"][0][0] == "m" and last["e"][-1][0] == "m":
@@ -751,6 +823,7 @@ class InputDaemon:
     def tick(self):
         now = time.monotonic()
         self.ov.tick()
+        self.sw.bar_tick()
         read_source()
         if self.tipq:
             self.tip(self.tipq)

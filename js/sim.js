@@ -18,13 +18,14 @@
       this.menu = h('div', { class: 'sim-menu' }, '滑鼠右鍵選單');
       this.scr = h('div', { class: 'sim-scroll' }, Array.from({ length: 14 }, (_, i) => h('p', {}, '第 ' + (i + 1) + ' 行：用滾輪捲動這裡')));
       this.cur = h('div', { class: 'sim-cursor' });
+      this.swb = h('div', { class: 'sim-swbar' });
       this.desk = h('div', { class: 'sim-desk ' + (mac ? 'mac' : 'win') },
         h('div', { class: 'sim-bar' }, mac ? '　Finder　檔案　編輯　顯示方式' : '⊞　🔍　📁　🌐', h('span', {}, name)),
         h('div', { class: 'sim-win w1', 'data-act': 'focus' }, h('b', {}, mac ? '🔴🟡🟢　備忘錄' : '📝 記事本'), this.note),
         h('div', { class: 'sim-win w2' }, h('b', {}, '🎯 依序點三個圓'), h('div', { class: 'sim-targets' }, this.targets)),
         h('div', { class: 'sim-win w3' }, h('b', {}, '📥 收到的檔案'), this.box),
         h('div', { class: 'sim-win w4' }, h('b', {}, '🖱 滾輪練習'), this.scr),
-        this.menu, this.cur);
+        this.menu, this.swb, this.cur);
       this.el = h('div', { class: 'sim' }, this.desk);
       this.draw(); this.drawBox();
     }
@@ -50,7 +51,7 @@
         if (e[0] === 'm' || e[0] === 'enter') {
           this.x = e[1]; this.y = e[2]; this.cur.style.transform = 'translate(' + this.x + 'px,' + this.y + 'px)';
           if (e[0] === 'enter') { this.el.classList.add('on'); this.done('enter'); }
-        } else if (e[0] === 'leave') { this.el.classList.remove('on'); this.mods.clear(); this.done('leave'); } else if (e[0] === 'b') {
+        } else if (e[0] === 'leave') { this.el.classList.remove('on'); this.drawBar(null); this.mods.clear(); this.done('leave'); } else if (e[0] === 'b') {
           this.cur.classList.toggle('down', !!e[2]);
           if (!e[2]) continue;
           this.menu.classList.toggle('show', e[1] === '2');
@@ -59,8 +60,15 @@
           if (el && el.dataset.act === 'hit') {
             if (this.targets.indexOf(el) === this.hits) { el.classList.add('ok'); this.hits++; if (this.hits === 3) { this.done('targets'); setTimeout(() => { this.hits = 0; this.targets.forEach((t) => t.classList.remove('ok')); }, 2500); } }
           } else { this.sel = false; this.draw(); }
-        } else if (e[0] === 'w') { this.scr.scrollTop -= e[2] * 0.6; this.done('wheel'); } else if (e[0] === 'k') this.key(e[1], !!e[2]); else if (e[0] === 't') this.type(e[1]);
+        } else if (e[0] === 'w') { this.scr.scrollTop -= e[2] * 0.6; this.done('wheel'); } else if (e[0] === 'k') this.key(e[1], !!e[2]); else if (e[0] === 't') this.type(e[1]); else if (e[0] === 'bar') this.drawBar(e[1]);
       }
+    }
+    /** 切換列：和真正的電腦一樣，由操作的那台決定內容，這裡只負責畫 */
+    drawBar(b) {
+      this.swb.classList.toggle('show', !!b);
+      if (!b) return;
+      Object.assign(this.swb.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
+      this.swb.replaceChildren(h('b', {}, b.title), ...b.rows.map((r, i) => h('div', { class: (i === b.hover && r.on ? 'hover' : '') + (r.on ? '' : ' off') }, (r.cur ? '● ' : '　') + r.text)));
     }
     type(s) { this.text = ((this.sel ? '' : this.text) + s).slice(-400); this.sel = false; this.draw(); this.done('type'); }
     key(code, down) {

@@ -2,7 +2,7 @@
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from km.switcher import Switcher  # noqa: E402
+from km.switcher import Switcher, clean_bar  # noqa: E402
 
 ME = [dict(x=0, y=0, w=1920, h=1080, scale=1.0, primary=True)]
 R = dict(id="R", name="右", col=1, row=0, online=True, screens=[dict(x=0, y=0, w=2560, h=1440, scale=1.0, primary=True)])
@@ -85,6 +85,68 @@ def t_viewer_keys():
     s, o = mk([R]); s.keys_dev = "R"; assert s.key("KeyC", True) and s.key("KeyC", False) and s.active == ""
     assert not s.button("0", True)
     s.enabled = False; assert s.wants_keys() and not s.wants_mouse()
+
+
+def bars(out, dev=""):
+    return [e[1] for e in ins(out, dev) if e[0] == "bar"] if dev else [m["bar"] for m in out if m["t"] == "bar"]
+
+
+def t_bar_local():
+    r = dict(R, bar=True)
+    s, o = mk([r, L2], bar="top", me="筆電")
+    s.local_move(960, 0); s.bar_tick(); assert not s.bar, "剛碰到還不出現"
+    clock[0] += .4; s.bar_tick(); b = bars(o)[-1]; assert b and not b["rows"] and b["y"] == 0 and "筆電" in b["title"]
+    s.local_move(960, 10); assert s.button("0", True) and s.button("0", False); b = bars(o)[-1]
+    assert [i["text"][0] for i in b["rows"][:3]] == ["1", "2", "3"] and b["rows"][0]["cur"] and "左" in b["rows"][1]["text"]
+    s.local_move(960, 34 + 40 * 2 + 5); assert bars(o)[-1]["hover"] == 2
+    assert s.button("0", True) and s.active == "R" and not s.bar and bars(o)[-1] is None; assert s.button("0", False)
+    assert not [e for e in ins(o, "R") if e[0] == "b"], "選單上的點擊不能漏到對方"
+    # 在旁邊、或一下就離開，都不出現
+    s, o = mk([r], bar="top"); s.local_move(300, 0); clock[0] += 1; s.bar_tick(); assert not s.bar
+    s.local_move(960, 0); s.local_move(960, 50); clock[0] += 1; s.bar_tick(); assert not s.bar
+    s, o = mk([r], bar="off"); s.local_move(960, 0); clock[0] += 1; s.bar_tick(); assert not s.bar
+
+
+def t_bar_remote():
+    r = dict(R, bar=True); s, o = mk([r, dict(RR, online=False)], bar="top")
+    s.local_move(700, 700); s.go("R"); s.remote_move(0, -5000); assert s.y == 0; clock[0] += .4; s.bar_tick()
+    assert s.bar and bars(o, "R")[-1]["y"] == 0 and not bars(o)
+    s.button("0", True); s.button("0", False); s.remote_move(0, 34 + 40 * 2 + 5); assert not bars(o, "R")[-1]["rows"][2]["on"]
+    s.button("0", True); s.button("0", False); assert s.active == "R" and s.bar, "離線的不能選"
+    s.remote_move(0, -80); s.button("0", True); s.button("0", False)
+    assert s.active == "" and o[-1]["at"] == [700, 700], "回到原本的位置"
+    k = [e[0] for e in ins(o, "R")]; assert k[-2:] == ["bar", "leave"] and "b" not in k
+    # 離開後自動收起；點外面會收起，而且那一下照常送出
+    s.go("R"); s.bar_toggle(); s.remote_move(900, 600); clock[0] += 2; s.bar_tick(); s.remote_move(1, 0); assert s.bar_out; clock[0] += 2; s.bar_tick(); assert not s.bar
+    s.bar_toggle(); s.button("0", True); assert not s.bar and ins(o, "R")[-1] == ["b", "0", 1]; s.button("0", False)
+    # 舊版的對方看不到切換列 → 不能出現（否則點擊會無聲消失）
+    s, o = mk([R], bar="top"); s.go("R"); s.remote_move(0, -5000); clock[0] += 1; s.bar_tick(); s.bar_toggle(); assert not s.bar
+
+
+def t_bar_side_scale():
+    up = dict(R, id="U", col=0, row=-1, bar=True); s, o = mk([up], bar="top")
+    s.bar_toggle(); assert bars(o)[-1]["y"] + bars(o)[-1]["h"] == 1080, "上面有裝置 → 改到下緣"
+    s, o = mk([dict(L2, bar=True)], bar="top"); s.go("L"); s.bar_toggle(); b = bars(o, "L")[-1]; assert b["k"] == 2 and b["w"] == 600
+    s.configure(devs=[dict(L2, online=False)]); assert not s.bar and s.active == ""
+
+
+def t_bar_keys():
+    r = dict(R, bar=True); s, o = mk([r], bar="top"); s.go("R")
+    for k in ("ControlLeft", "AltLeft", "Digit0"):
+        s.key(k, True)
+    assert s.bar and s.bar["open"]; s.key("Digit0", False); s.key("Digit0", True); assert not s.bar
+    s, o = mk([r], bar="top"); s.keys_dev = "R"
+    for k in ("ControlLeft", "AltLeft", "Digit1"):
+        s.key(k, True)
+    assert o[-1] == dict(t="hotkey", name="view_exit"), "看畫面時也要回得來"
+    s.key("Digit1", False); s.key("Digit0", True); assert o[-1]["name"] == "view_menu"
+
+
+def t_clean_bar():
+    g = dict(x=0, y=0, w=300, h=40, k=1, title="a" * 999, rows=[dict(text="b")] * 99)
+    c = clean_bar(g); assert len(c["title"]) == 60 and len(c["rows"]) == 14
+    for bad in (None, 5, {}, dict(g, w=99999), dict(g, x="z"), dict(g, rows=[3]), dict(g, k=float("nan"), x=float("inf"))):
+        assert clean_bar(bad) is None
 
 
 if __name__ == "__main__":

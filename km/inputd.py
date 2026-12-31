@@ -17,7 +17,7 @@ import time
 from ctypes import wintypes as W
 
 from . import keys
-from .switcher import Switcher
+from .switcher import BAR, Switcher, clean_bar
 
 TAG = 0x5A4D534B                    # 自己注入的事件做記號，掛勾看到就放行（避免兩台互相觸發）
 LRESULT = ctypes.c_ssize_t
@@ -172,6 +172,7 @@ class Injector:
         self.lock = threading.Lock()
         self.held = {}                      # 來源裝置 → 目前按住的鍵（斷線時全部放開，不會卡鍵）
         self.vs = (0, 0, 1920, 1080)
+        self.on_bar = lambda src, bar: None
 
     def set_screens(self, screens):
         x0 = min(s["x"] for s in screens)
@@ -241,8 +242,11 @@ class Injector:
                             out += [self._code("Enter", 1), self._code("Enter", 0)]
                         else:
                             out += [self._key(0, u, 4), self._key(0, u, 4 | 2)]
+                elif k == "bar":                                 # 別台的切換列要顯示在這台的螢幕上
+                    self.on_bar(src, e[1] if len(e) > 1 else None)
                 elif k in ("leave", "r"):
                     out += self._release(held)
+                    self.on_bar(src, None)
             self._send(out)
 
     def _release(self, held):
@@ -260,6 +264,7 @@ class Injector:
         with self.lock:
             for s in ([src] if src else list(self.held)):
                 self._send(self._release(self.held.pop(s, set())))
+                self.on_bar(s, None)
 
 
 # ==================================================================== 浮動視窗（切換提示、邊緣放檔區）
@@ -276,6 +281,8 @@ class Overlay:
         self.text = {}
         self.tip = self._make(0x08000000 | 0x8 | 0x80 | 0x80000 | 0x20)        # NOACTIVATE｜TOPMOST｜TOOLWINDOW｜LAYERED｜TRANSPARENT
         self.drop = self._make(0x08000000 | 0x8 | 0x80 | 0x80000 | 0x10)       # …｜ACCEPTFILES
+        self.bar = self._make(0x08000000 | 0x8 | 0x80 | 0x80000 | 0x20)        # 切換列：點選由操作的那台判斷，所以滑鼠穿透
+        self.bar_spec = None
         self.tip_until = 0
         self.drop_dev = ""
         self.font = {}
@@ -296,6 +303,49 @@ class Overlay:
         w, hgt = int(min(560, 90 + 24 * len(text)) * s), int(64 * s)
         self._show(self.tip, text, screen["x"] + (screen["w"] - w) // 2, screen["y"] + int(screen["h"] * 0.12), w, hgt, int(24 * s))
         self.tip_until = time.monotonic() + secs
+
+    def show_bar(self, b):
+        old, self.bar_spec = self.bar_spec, b
+        if not b:
+            user32.ShowWindow(self.bar, 0)
+            return
+        if not old or any(old[a] != b[a] for a in "xywh"):
+            r = int(20 * b["k"])
+            user32.SetWindowRgn(self.bar, gdi32.CreateRoundRectRgn(0, 0, b["w"] + 1, b["h"] + 1, r, r), False)
+            user32.SetWindowPos(self.bar, W.HWND(-1), b["x"], b["y"], b["w"], b["h"], 0x0010 | 0x0040)
+        user32.InvalidateRect(self.bar, None, True)
+
+    def _font(self, px, weight=700):
+        f = self.font.get((px, weight))
+        if not f:
+            f = self.font[(px, weight)] = gdi32.CreateFontW(-px, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, "Microsoft JhengHei")
+        return f
+
+    def _paint_bar(self, dc, rc):
+        b = self.bar_spec
+        if not b:
+            return
+        k = b["k"]
+
+        def fill(x0, y0, x1, y1, color):
+            br = gdi32.CreateSolidBrush(color)
+            user32.FillRect(dc, ctypes.byref(W.RECT(int(x0), int(y0), int(x1), int(y1))), br)
+            gdi32.DeleteObject(W.HANDLE(br))
+
+        def text(s, x0, y0, x1, y1, color, flags, weight=700):
+            gdi32.SelectObject(dc, self._font(int(16 * k), weight))
+            gdi32.SetTextColor(dc, color)
+            user32.DrawTextW(dc, s, -1, ctypes.byref(W.RECT(int(x0), int(y0), int(x1), int(y1))), flags | 0x4 | 0x20 | 0x800 | 0x8000)      # 垂直置中、單行、& 照印、太長用…
+        gdi32.SetBkMode(dc, 1)
+        fill(0, 0, rc.right, rc.bottom, 0x3B291E)
+        th, rh = BAR["pill"][1] * k, BAR["row"][1] * k
+        fill(0, 0, rc.right, th, 0x8F4017)
+        text(b["title"], 10 * k, 0, rc.right - 10 * k, th, 0xFFFFFF, 0x1)
+        for i, r in enumerate(b["rows"]):
+            y = th + rh * i
+            if i == b["hover"] and r["on"]:
+                fill(4 * k, y + 2 * k, rc.right - 4 * k, y + rh - 2 * k, 0xA4A50E)
+            text(("● " if r["cur"] else "　") + r["text"], 14 * k, y, rc.right - 12 * k, y + rh, 0xFFFFFF if r["on"] else 0xA0948B, 0, 700 if r["cur"] else 400)
 
     def show_drop(self, text, dev, direction, screen, x, y):
         s = screen.get("scale") or 1
@@ -324,14 +374,15 @@ class Overlay:
                 dc = user32.BeginPaint(hwnd, ctypes.byref(ps))
                 rc = W.RECT()
                 user32.GetClientRect(hwnd, ctypes.byref(rc))
+                if hwnd == self.bar:
+                    self._paint_bar(dc, rc)
+                    user32.EndPaint(hwnd, ctypes.byref(ps))
+                    return 0
                 text, px = self.text.get(hwnd, ("", 20))
                 br = gdi32.CreateSolidBrush(0x8F4017 if hwnd == self.tip else 0xA4A50E)
                 user32.FillRect(dc, ctypes.byref(rc), br)
                 gdi32.DeleteObject(W.HANDLE(br))
-                f = self.font.get(px)
-                if not f:
-                    f = self.font[px] = gdi32.CreateFontW(-px, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, "Microsoft JhengHei")
-                gdi32.SelectObject(dc, f)
+                gdi32.SelectObject(dc, self._font(px))
                 gdi32.SetTextColor(dc, 0xFFFFFF)
                 gdi32.SetBkMode(dc, 1)
                 if hwnd == self.tip:
@@ -375,6 +426,8 @@ class InputDaemon:
         self.cmds = collections.deque()
         self.sw = Switcher(self.emit)
         self.inj = Injector()
+        self.inj.on_bar = lambda src, b: self._bar(src, b)
+        self.bar_src = None               # 目前畫在這台螢幕上的切換列是誰的（''＝這台自己）
         self.screens = list_screens()
         self.sw.me = self.screens
         self.inj.set_screens(self.screens)
@@ -390,8 +443,19 @@ class InputDaemon:
         self.stop = False
         self.away = ""
 
+    def _bar(self, src, b):
+        """任何執行緒都能呼叫：排到主執行緒再畫。"""
+        if b is None and self.bar_src != src:
+            return
+        self.bar_src = src if b else None
+        self.cmds.append(dict(t="bar", bar=b))
+        user32.PostThreadMessageW(self.tid, WM_CMD, 0, 0)
+
     # ------------------------------------------------------------ 與主程式通訊
     def emit(self, m):
+        if m["t"] == "bar":
+            self._bar("", m["bar"])
+            return
         if m["t"] == "in":
             last = self.out[-1] if self.out else None         # 還沒送出去的移動只留最新的位置
             if last and last["t"] == "in" and last["dev"] == m["dev"] and m["e"][0][0] == "m" and last["e"][-1][0] == "m":
@@ -439,6 +503,9 @@ class InputDaemon:
 
     def command(self, m):
         t = m["t"]
+        if t == "bar":
+            self.ov.show_bar(clean_bar(m["bar"]))
+            return
         if t == "layout":
             self.sw.configure(m.get("enabled"), None, m.get("devs"), m.get("opts"))
         elif t == "beat":
@@ -566,6 +633,7 @@ class InputDaemon:
     def tick(self):
         now = time.monotonic()
         self.ov.tick()
+        self.sw.bar_tick()
         if getattr(self, "tipq", ""):
             self.tip(self.tipq)
             self.tipq = ""
