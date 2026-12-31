@@ -32,6 +32,42 @@ jobs:
         run: python tools/build_windows.py --pack
       - name: Build installer
         run: python tools/build_windows.py --installer
+      - name: Install, start, uninstall
+        shell: pwsh
+        timeout-minutes: 5
+        env:
+          KM_NO_INPUT: '1'
+          KM_KEY: ci
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item dist-installer/*.exe).FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'app'
+          $p = Start-Process $setup "/CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -PassThru
+          $null = $p.Handle   # keeps ExitCode readable; -Wait would also wait for the program the installer opens
+          if (-not $p.WaitForExit(120000)) { throw 'installer did not finish' }
+          if ($p.ExitCode) { throw "installer exit code $($p.ExitCode)" }
+          # The installer opens the program after a silent install; close it and start one with its own data folder.
+          Start-Sleep 5
+          taskkill /IM ZMSShareKVM.exe /T /F
+          $env:KM_DATA_DIR = Join-Path $env:RUNNER_TEMP 'data'
+          Start-Process "$dir/ZMSShareKVM.exe" '--web 9055'
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try { $s = Invoke-RestMethod 'http://127.0.0.1:9055/api/state?k=ci' } catch { continue }
+            if ($s.data.ready) { $ok = $true; break }
+          }
+          if (-not $ok) { throw 'program did not become ready' }
+          $want = (Get-Content version.json | ConvertFrom-Json).version
+          if ($s.data.version -ne $want) { throw "version $($s.data.version), expected $want" }
+          "Ready after $i s, version $($s.data.version)"
+          taskkill /IM ZMSShareKVM.exe /T /F
+          Start-Sleep 2
+          Start-Process "$dir/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 5
+          if (Test-Path "$dir/ZMSShareKVM.exe") { throw 'program still present after uninstall' }
+          'Uninstalled'
+          exit 0
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer-unsigned
