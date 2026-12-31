@@ -193,6 +193,30 @@ open "$APP"
 
 
 # ================================================================ 桌面捷徑
+def _user_lnk(csidl):
+    """使用者的特殊資料夾（0x10＝桌面、7＝啟動；桌面搬到 OneDrive 也找得到）裡，本程式捷徑的路徑。"""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf):
+        raise RuntimeError("找不到 Windows 的「%s」資料夾" % ("啟動" if csidl == 7 else "桌面"))
+    return os.path.join(buf.value, APP_NAME + ".lnk")
+
+
+def _source_shortcut(lnk, args=""):
+    """從原始碼執行時的捷徑：用 pythonw 開 main.py（沒有主控台視窗）。"""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    q = lambda x: "'%s'" % x.replace("'", "''")  # noqa: E731
+    ps = ("$ErrorActionPreference='Stop'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s); $s.TargetPath=%s; "
+          "$s.Arguments=%s; $s.WorkingDirectory=%s; $s.IconLocation=%s; $s.Description=%s; $s.Save()"
+          % (q(lnk), q(exe), q(('"%s" %s' % (os.path.join(here, "main.py"), args)).strip()), q(here),
+             q(os.path.join(here, "packaging", "icon.ico")), q(APP_NAME)))
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, errors="replace",
+                       creationflags=NO_WINDOW)
+    if r.returncode != 0 or not os.path.isfile(lnk):
+        raise RuntimeError(r.stderr.strip() or "建立捷徑失敗")
+
+
 def create_desktop_shortcut():
     if sys.platform == "darwin":
         app = current_app_bundle()
@@ -206,9 +230,9 @@ def create_desktop_shortcut():
         return
     if os.name != "nt":
         raise RuntimeError("目前只支援 Windows 與 macOS 建立捷徑")
-    exe = sys.executable if getattr(sys, "frozen", False) else None
-    if not exe:
-        raise RuntimeError("開發模式沒有執行檔，請在安裝版使用此功能")
+    if not getattr(sys, "frozen", False):
+        return _source_shortcut(_user_lnk(0x10))
+    exe = sys.executable
     ps = ("$d=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; "
           "$s=$w.CreateShortcut((Join-Path $d '%s.lnk')); $s.TargetPath='%s'; $s.WorkingDirectory='%s'; "
           "$s.IconLocation='%s,0'; $s.Description='%s'; $s.Save()"
@@ -237,32 +261,13 @@ def relaunch():
                      start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def _startup_lnk():
-    """從原始碼執行時用：Windows「啟動」資料夾裡的捷徑（安裝版用登錄檔 Run，兩者互不影響）。"""
-    import ctypes
-    buf = ctypes.create_unicode_buffer(260)
-    if ctypes.windll.shell32.SHGetFolderPathW(None, 7, None, 0, buf):      # 7＝CSIDL_STARTUP
-        raise RuntimeError("找不到 Windows 的「啟動」資料夾")
-    return os.path.join(buf.value, APP_NAME + ".lnk")
-
-
 def _set_autostart_source(on):
-    lnk = _startup_lnk()
-    if not on:
-        if os.path.isfile(lnk):
-            os.remove(lnk)
-        return
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    exe = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")     # 沒有主控台視窗
-    q = lambda x: "'%s'" % x.replace("'", "''")  # noqa: E731
-    ps = ("$ErrorActionPreference='Stop'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s); $s.TargetPath=%s; "
-          "$s.Arguments=%s; $s.WorkingDirectory=%s; $s.IconLocation=%s; $s.Save()"
-          % (q(lnk), q(exe), q('"%s" --min' % os.path.join(here, "main.py")), q(here),
-             q(os.path.join(here, "packaging", "icon.ico"))))
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, errors="replace",
-                       creationflags=NO_WINDOW)
-    if r.returncode != 0 or not os.path.isfile(lnk):
-        raise RuntimeError(r.stderr.strip() or "建立啟動捷徑失敗")
+    """從原始碼執行時：用「啟動」資料夾的捷徑（安裝版用登錄檔 Run，兩者互不影響）。"""
+    lnk = _user_lnk(7)
+    if on:
+        _source_shortcut(lnk, "--min")
+    elif os.path.isfile(lnk):
+        os.remove(lnk)
 
 
 def autostart():
@@ -271,7 +276,7 @@ def autostart():
     if os.name != "nt":
         return False
     if not getattr(sys, "frozen", False):
-        return os.path.isfile(_startup_lnk())
+        return os.path.isfile(_user_lnk(7))
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN) as k:
